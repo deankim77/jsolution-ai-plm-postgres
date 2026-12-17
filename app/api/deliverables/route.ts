@@ -8,7 +8,7 @@ async function runtimeDb():Promise<D1>{return getLegacyDbCompat() as D1;}
 // PostgreSQL migrations own schema/index changes; reads must never acquire DDL locks.
 const positiveInt=(value:string|null,fallback:number)=>{const parsed=Number.parseInt(value||"",10);return Number.isFinite(parsed)&&parsed>=0?parsed:fallback};
 const versionSelect=`SELECT v.id,v.project_id AS projectId,v.deliverable_id AS deliverableId,v.task_id AS taskId,v.revision,v.file_name AS fileName,v.file_size AS fileSize,v.content_type AS contentType,v.note,v.preview_file_key AS previewFileKey,v.conversion_status AS conversionStatus,v.conversion_error AS conversionError,v.converted_at AS convertedAt,v.created_at AS createdAt,u.name AS createdBy FROM deliverable_versions v JOIN projects p ON p.id=v.project_id LEFT JOIN users u ON u.id=v.created_by`;
-const drawingIdentitySql="(COALESCE(d.document_kind,'document')='drawing' OR (COALESCE(d.drawing_code,'')<>'' AND COALESCE(d.category,'')='DESIGN_DRAWING'))";
+const drawingIdentitySql="(COALESCE(d.document_kind,'document')='drawing' OR (COALESCE(d.drawing_code,'')<>'' AND COALESCE(d.category,'') IN ('DESIGN_DRAWING','P02_DRAWING')))";
 const documentKindSelect=`CASE WHEN ${drawingIdentitySql} THEN 'drawing' ELSE 'document' END`;
 
 export async function GET(request:Request){
@@ -34,7 +34,7 @@ export async function GET(request:Request){
   if(required){filters.push("d.required=?");binds.push(required==="required"?1:0)}
   if(source){filters.push("COALESCE(d.source,'planned')=?");binds.push(source)}
   if(category){filters.push("COALESCE(d.category,'')=?");binds.push(category)}
-  if(q){filters.push(`LOWER(COALESCE(p.code,'')||' '||COALESCE(p.name,'')||' '||COALESCE(w.wbs_code,'')||' '||COALESCE(w.name,'')||' '||COALESCE(d.name,'')||' '||COALESCE(d.category,'')||' '||COALESCE(d.drawing_code,'')||' '||COALESCE(d.internal_drawing_number,'')||' '||COALESCE(d.customer_drawing_number,'')) LIKE ?`);binds.push(`%${q}%`)}
+  if(q){filters.push(`LOWER(COALESCE(p.code,'')||' '||COALESCE(p.name,'')||' '||COALESCE(w.wbs_code,'')||' '||COALESCE(w.name,'')||' '||COALESCE(d.name,'')||' '||COALESCE(d.category,'')||' '||COALESCE((SELECT cc.label FROM common_codes cc WHERE cc.company_id=p.company_id AND cc.group_code='DELIVERABLE_STANDARD' AND cc.code=d.category ORDER BY cc.version DESC LIMIT 1),'')||' '||COALESCE(d.drawing_code,'')||' '||COALESCE(d.internal_drawing_number,'')||' '||COALESCE(d.customer_drawing_number,'')) LIKE ?`);binds.push(`%${q}%`)}
   const where=filters.join(" AND ");
   const baseFrom="FROM deliverables d JOIN projects p ON p.id=d.project_id LEFT JOIN wbs_tasks w ON w.id=d.task_id";
   const orderSql="ORDER BY p.created_at DESC,CASE COALESCE(d.source,'planned') WHEN 'planned' THEN 0 ELSE 1 END,d.created_at DESC";

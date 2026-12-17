@@ -75,6 +75,8 @@ export default function DocumentLibraryWorkspace({project,projects,tasks,initial
   const [filters,setFilters]=useState<DocumentFilters>(emptyDocumentFilters);
   const [draftFilters,setDraftFilters]=useState<DocumentFilters>(emptyDocumentFilters);
   const [filterOpen,setFilterOpen]=useState(false);
+  const [standardLabels,setStandardLabels]=useState<Map<string,string>>(new Map());
+  useEffect(()=>{fetch("/api/deliverable-standards",{cache:"no-store"}).then(r=>r.json()).then(data=>setStandardLabels(new Map((data.standards??[]).map((row:{code:string;label:string})=>[row.code,row.label])))).catch(()=>setStandardLabels(new Map()))},[]);
   const [categories,setCategories]=useState<string[]>([]);
   const [total,setTotal]=useState(0);
   const viewerRef=useRef<HTMLDivElement|null>(null);
@@ -128,7 +130,7 @@ export default function DocumentLibraryWorkspace({project,projects,tasks,initial
     return()=>controller.abort();
   },[libraryMode,refreshVersion,projectFilter,filters]);
 
-  const columnFilters=useColumnFilters(items,[{key:"category",label:"카테고리",value:item=>categoryLabel(item.type)},{key:"project",label:"프로젝트",value:item=>item.projectName||"프로젝트 미지정"},{key:"author",label:"작성자",value:item=>latestFor(item.id)?.createdBy||"작성자 미상"},{key:"revision",label:"Revision",value:item=>`Rev.${String(latestFor(item.id)?.revision||0).padStart(2,"0")}`},{key:"status",label:"상태",value:item=>statusLabel(item.status)}]);
+  const columnFilters=useColumnFilters(items,[{key:"category",label:"카테고리",value:item=>categoryLabel(standardLabels.get(item.type||"")||item.type)},{key:"project",label:"프로젝트",value:item=>item.projectName||"프로젝트 미지정"},{key:"author",label:"작성자",value:item=>latestFor(item.id)?.createdBy||"작성자 미상"},{key:"revision",label:"Revision",value:item=>`Rev.${String(latestFor(item.id)?.revision||0).padStart(2,"0")}`},{key:"status",label:"상태",value:item=>statusLabel(item.status)}]);
   const visibleItems=columnFilters.rows.filter(item=>matchesQuery(item,latestFor(item.id)));
   useEffect(()=>setTotal(visibleItems.length),[visibleItems.length]);
 
@@ -162,14 +164,14 @@ export default function DocumentLibraryWorkspace({project,projects,tasks,initial
               <FilterSection title="상태"><FilterChipGroup options={[{value:"all",label:"전체"},{value:"pending",label:"미승인"},{value:"approved",label:"승인"},{value:"rejected",label:"반려"}]} selected={[draftFilters.review||"all"]} onToggle={value=>setDraftFilters(current=>({...current,review:value==="all"?"":value}))}/></FilterSection>
               <FilterSection title="생성 구분"><FilterChipGroup options={[{value:"all",label:"전체"},{value:"planned",label:"계획 산출물"},{value:"ad_hoc",label:"추가 산출물"},{value:"ai",label:"AI 문서"}]} selected={[draftFilters.source||"all"]} onToggle={value=>setDraftFilters(current=>({...current,source:value==="all"?"":value}))}/></FilterSection>
               <FilterSection title="필수 여부"><FilterChipGroup options={[{value:"all",label:"전체"},{value:"required",label:"필수"},{value:"optional",label:"선택"}]} selected={[draftFilters.required||"all"]} onToggle={value=>setDraftFilters(current=>({...current,required:value==="all"?"":value}))}/></FilterSection>
-              <FilterSelect label="문서 카테고리" value={draftFilters.category} allLabel="전체 카테고리" options={categories.map(value=>({value,label:value}))} onChange={value=>setDraftFilters(current=>({...current,category:value}))}/>
+              <FilterSelect label="문서 카테고리" value={draftFilters.category} allLabel="전체 카테고리" options={categories.map(value=>({value,label:standardLabels.get(value)||value}))} onChange={value=>setDraftFilters(current=>({...current,category:value}))}/>
             </>,
           });
         })
         .catch(()=>undefined);
     },250);
     return()=>{alive=false;window.clearTimeout(timer);controller.abort()};
-  },[filterOpen,draftFilters,draftActiveCount,categories,debouncedQuery,projectFilter,libraryMode,onOpenFilter]);
+  },[filterOpen,draftFilters,draftActiveCount,categories,standardLabels,debouncedQuery,projectFilter,libraryMode,onOpenFilter]);
 
   const loadVersionHistory=async(deliverableId:string)=>{
     const response=await fetch(`/api/deliverables?deliverableId=${encodeURIComponent(deliverableId)}`,{cache:"no-store"});
@@ -284,7 +286,7 @@ export default function DocumentLibraryWorkspace({project,projects,tasks,initial
           <V2FilterHeader><span className="select"><input type="checkbox" checked={Boolean(visibleItems.length)&&visibleItems.every(item=>selection.has(contextFor(item)))} onChange={()=>{const all=visibleItems.every(row=>selection.has(contextFor(row)));visibleItems.forEach(item=>{const context=contextFor(item);if(all?selection.has(context):!selection.has(context))selection.toggle(context)})}}/></span>{columnFilters.heading("category","산출물")}{columnFilters.heading("project","프로젝트 · WBS")}{columnFilters.heading("author","작성자 · 작성일")}{columnFilters.heading("revision")}{columnFilters.heading("status")}<span/><span/></V2FilterHeader>
           {visibleItems.map(item=>{const latest=latestFor(item.id),Icon=latest?iconFor(latest.fileName):FileText,drawing=isDrawing(item);return <article key={item.id} onClick={()=>onOpenDetail?.(item.id)}>
             <span className="select"><input type="checkbox" checked={selection.has(contextFor(item))} onClick={event=>event.stopPropagation()} onChange={()=>selection.toggle(contextFor(item))}/></span>
-            <button className="name"><Icon size={18}/><span><b>{item.name}</b><small>{drawing?`${item.drawingCode||"도면코드"} · ${drawingTypeLabel(item.drawingType)}`:categoryLabel(item.type)}</small></span></button>
+            <button className="name"><Icon size={18}/><span><b>{item.name}</b><small>{drawing?`${item.drawingCode||"도면코드"} · ${drawingTypeLabel(item.drawingType)}`:categoryLabel(standardLabels.get(item.type||"")||item.type)}</small></span></button>
             <button className="wv2-document-task"><b>{item.projectName||"프로젝트 미지정"}{item.projectCode?` · ${item.projectCode}`:""}</b><small>{item.taskName?`${item.taskName}${item.taskCode?` · ${item.taskCode}`:""}`:"WBS 미지정"}</small></button>
             <span className="wv2-document-author"><b>{latest?.createdBy||"작성자 미상"}</b><small>{formatCreatedAt(latest?.createdAt)}</small></span>
             <button className="wv2-revision-link">{latest?<><b>Rev.{String(latest.revision).padStart(2,"0")}</b><small>{latest.fileName}</small></>:"—"}</button>

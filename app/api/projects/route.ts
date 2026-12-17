@@ -1,3 +1,4 @@
+import {projectStandardResolver} from "../../../db/deliverable-standard";
 import {templateTypeOf} from "../../../lib/template-type";
 import {projectMasterRevision} from "../../../lib/project-master-cache";
 import { getLegacyDbCompat } from "../../../db/postgres-d1-compat";
@@ -21,7 +22,7 @@ type ProjectInput = {
   sharedOrganizationIds?: string[];
   members?: Array<{ userId: string; projectRole: string }>;
 };
-type TemplateDefinition={roles?:string[];wbs?:Array<{id?:string;parentId?:string;level?:number;kind?:string;name?:string;taskType?:string;durationDays?:number;predecessor?:string;role?:string;completionActor?:string;completionCriteria?:string;deliverable?:string;deliverableCategory?:string;deliverableRequired?:boolean;deliverableDocumentKind?:"document"|"drawing";deliverables?:Array<{name:string;type?:string;required?:boolean;documentKind?:"document"|"drawing"}>}>};
+type TemplateDefinition={roles?:string[];wbs?:Array<{id?:string;parentId?:string;level?:number;kind?:string;name?:string;taskType?:string;durationDays?:number;predecessor?:string;role?:string;completionActor?:string;completionCriteria?:string;deliverable?:string;deliverableCategory?:string;deliverableRequired?:boolean;deliverableDocumentKind?:"document"|"drawing";deliverables?:Array<{masterCode?:string;name:string;type?:string;required?:boolean;documentKind?:"document"|"drawing"}>}>};
 type ProjectListCache={revision:number;expiresAt:number;data:{projects:unknown[]}};
 
 // D1 statements are supplied by the Cloudflare runtime and intentionally kept opaque here.
@@ -115,6 +116,7 @@ export async function POST(request: Request) {
   const now = Math.floor(Date.now() / 1000);
   const projectId = crypto.randomUUID();
   const members = input.members ?? [];
+  const resolveCategory=await projectStandardResolver(context.companyId);
   const definition=JSON.parse(version.definition) as TemplateDefinition & {templateType?:string};
   if(templateTypeOf(definition)==="gate")return Response.json({error:"새 프로젝트에는 일반 프로젝트 템플릿을 선택해 주세요."},{status:400});
   const taskIds=new Map((definition.wbs??[]).map((task,index)=>[task.id||String(index+1),crypto.randomUUID()]));
@@ -148,7 +150,7 @@ export async function POST(request: Request) {
     const code=task.id||String(index+1),group=(task.kind||"task")==="summary",duration=group?0:Math.max(1,task.durationDays||1),plannedStart=group?null:cursor,plannedEnd=group?null:endFromBusinessDuration(cursor,duration);
     statements.push(db.prepare(`INSERT INTO wbs_tasks (id,project_id,wbs_code,parent_id,level,sort_order,kind,name,task_type,duration_days,planned_start,planned_end,predecessor_id,role_code,assignee_user_id,progress,status,completion_actor,completion_criteria,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(taskIds.get(code),projectId,code,task.parentId?taskIds.get(task.parentId)??null:null,task.level||1,index,group?"summary":"task",task.name||`Task ${code}`,group?"normal":task.taskType||"normal",duration,plannedStart,plannedEnd,task.predecessor?taskIds.get(task.predecessor)??null:null,group?null:task.role||null,null,0,"planned",task.completionActor||"assignee",task.completionCriteria||null,now,now));
     const outputs=group?[]:task.deliverables?.length?task.deliverables:task.deliverable?[{name:task.deliverable,type:task.deliverableCategory||"GENERAL",required:task.deliverableRequired!==false,documentKind:task.deliverableDocumentKind==="drawing"?"drawing":"document"}]:[];
-    outputs.forEach(output=>statements.push(db.prepare("INSERT INTO deliverables (id,project_id,task_id,name,category,required,status,document_kind,created_at,updated_at) VALUES (?,?,?,?,?,?,'planned',?,?,?)").bind(crypto.randomUUID(),projectId,taskIds.get(code),output.name,output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,now)));
+    outputs.forEach(output=>statements.push(db.prepare("INSERT INTO deliverables (id,project_id,task_id,name,category,required,status,document_kind,created_at,updated_at) VALUES (?,?,?,?,?,?,'planned',?,?,?)").bind(crypto.randomUUID(),projectId,taskIds.get(code),output.name,resolveCategory("masterCode" in output&&typeof output.masterCode==="string"?output.masterCode:undefined,output.name)||resolveCategory(output.type,output.name)||output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,now)));
     if(plannedEnd)cursor=nextBusinessDay(plannedEnd);
   });
   await db.batch(statements);
