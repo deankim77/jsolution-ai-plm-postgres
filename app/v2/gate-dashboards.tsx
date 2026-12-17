@@ -5,7 +5,7 @@ import {projectPlanProgress} from "../../lib/project-plan-progress";
 
 import {useState} from "react";
 import {filterPortfolioProjects,portfolioTypeOptions,portfolioGateRows,unassignedProjectType} from "../../lib/portfolio-project-filter";
-import {AlertTriangle,Blocks,ChevronRight,ClipboardCheck,Cog,Construction,FileStack,GanttChartSquare,LayoutDashboard,MessageSquareText,Pencil,RotateCw,Sparkles,Table2,Truck} from "lucide-react";
+import {AlertTriangle,Blocks,CheckCircle2,Circle,ListChecks,CirclePause,CircleX,Clock3,ChevronRight,ClipboardCheck,Cog,Construction,FileStack,GanttChartSquare,LayoutDashboard,MessageSquareText,Pencil,RotateCw,Sparkles,Table2,Truck} from "lucide-react";
 import {useSharedDashboard} from "./dashboard-data-store";
 import {useSharedProjectDashboard} from "./project-dashboard-data-store";
 import {productionStages,productionProgress} from "./production-dashboard-data";
@@ -69,14 +69,57 @@ export function GatePortfolioDashboard({projects,onOpenProject,onOpenProjectList
   </section>;
 }
 
-export function GateProjectDashboard({project,tasks,onOpenTask,onNavigate,onEdit,onAi}:{project:Project|null;tasks:Task[];onOpenTask:(taskId:string,tab?:"detail"|"deliverable"|"issue")=>void;onNavigate:(destination:"gantt"|"wbs"|"delayed"|"documents"|"issues"|"reports")=>void;onEdit:()=>void;onAi:(request:AiRequest)=>void}){
+type Process=ReturnType<typeof gateProcesses<Gate>>[number];
+
+function GateProcessPanel({processes,storageKey,onOpen}:{processes:Process[];storageKey?:string;onOpen:(id:string)=>void}){
+  const [selected,setSelected]=useState(()=>{
+    try{return storageKey?localStorage.getItem(storageKey):null}catch{return null}
+  });
+  const choose=(id:string)=>{
+    setSelected(id);
+    try{if(storageKey)localStorage.setItem(storageKey,id)}catch{/* Keep the in-memory selection. */}
+  };
+  const active=processes.length===1?processes[0]:processes.find(p=>p.id===selected);
+  const label=(p:Process)=>p.name+(p.version&&processes.some(other=>other.id!==p.id&&other.name===p.name)?" "+p.version:"");
+  const summary=(p:Process)=>"통과 "+p.passed+"/"+p.items.length+
+    (p.total&&p.total>p.items.length?" · 전체 "+p.total+"단계 중 "+p.items.length+"단계 적용":"")+
+    (p.conditional?" · 조건부 승인 "+p.conditional+"건":"");
+  const status=(p:Process)=>p.current?"현재 "+gateCode(p.current)+" · "+(p.current.plannedDate||"검토일 미정"):p.conditional?"검토 종료":"전체 통과";
+  return <section className="wv2-project-gate-panel project-process">
+    {processes.length>1&&<div className="project-process-tabs" role="group" aria-label="Gate 프로세스 선택">
+      <button type="button" aria-pressed={!active} onClick={()=>choose("all")}>전체 보기</button>
+      {processes.map(p=><button type="button" key={p.id} aria-pressed={active?.id===p.id} onClick={()=>choose(p.id)}>
+        {label(p)} <b>{p.passed}/{p.items.length}</b>
+      </button>)}
+    </div>}
+    {active?<><header><div><b>{label(active)} 진행 현황</b><span>{summary(active)}</span></div><em>{status(active)}</em></header>
+      <GateFlow key={active.id} gates={active.items} onOpen={onOpen}/>
+    </>:processes.map(p=><div className="gate-overview-row" key={p.id}>
+      <div className="gate-overview-label"><b>{label(p)}</b><span>{summary(p)}</span><span>{status(p)}</span></div>
+      <div className="gate-overview-steps" role="group" aria-label={label(p)}>
+        {p.items.map(g=>{
+          const current=g.taskId===p.current?.taskId;
+          const state=decisionClass(g.decision||g.status);
+          const title=gateTitle(g)+" · "+decisionLabel(g.decision||g.status)+" · "+(g.plannedDate||"검토일 미정");
+          const Icon=state==="passed"?CheckCircle2:state==="conditional"?ListChecks:state==="rejected"?CircleX:state==="deferred"?CirclePause:state==="review"||current?Clock3:Circle;
+          return <button type="button" key={g.taskId} className={state} aria-current={current?"step":undefined}
+            title={title} aria-label={title} onClick={()=>onOpen(g.taskId)}>
+            <Icon size={18} aria-hidden="true"/>{gateCode(g)}
+          </button>;
+        })}
+      </div>
+    </div>)}
+  </section>;
+}
+
+export function GateProjectDashboard({userId,project,tasks,onOpenTask,onNavigate,onEdit,onAi}:{userId?:string;project:Project|null;tasks:Task[];onOpenTask:(taskId:string,tab?:"detail"|"deliverable"|"issue")=>void;onNavigate:(destination:"gantt"|"wbs"|"delayed"|"documents"|"issues"|"reports")=>void;onEdit:()=>void;onAi:(request:AiRequest)=>void}){
   type ProjectDashboardData={issues:Array<{id:string;taskId?:string;issueType?:string;title:string;status:string;severity?:string;ownerName?:string;dueDate?:string}>;deliverables:Array<{id:string;taskId?:string;taskCode?:string;taskName?:string;name:string;status:string;required?:boolean|number;revisionCount?:number|string}>;gates:Gate[]};
   const dashboard=useSharedProjectDashboard<ProjectDashboardData>(project?.id),issues=dashboard?.issues??[],deliverables=dashboard?.deliverables??[],gates=dashboard?.gates??[];
-  const [selection,select]=useState<{project:string;process:string}|null>(null);
   if(!project)return <div className="wv2-project-empty"><LayoutDashboard size={34}/><h2>프로젝트를 선택해 주세요.</h2></div>;
   const leaf=tasks.filter(task=>task.kind==="task"),stages=productionStages(tasks),production=/생산|production/i.test(project.projectTypeName||"")||tasks.some(task=>task.kind==="summary"&&(/^P[1-6](?:\s|$)/i.test(task.name)||/^P[1-6]$/i.test(task.wbsCode))),overall=productionProgress(tasks),completed=leaf.filter(task=>task.status==="completed").length,progress=production?overall.progress:Math.round(leaf.reduce((sum,task)=>sum+task.progress,0)/Math.max(1,leaf.length)),plannedProgress=production?overall.plannedProgress:projectPlanProgress(leaf),overallDelay=production?overall.delay:plannedProgress===null?null:Math.max(0,plannedProgress-progress),finishedStages=stages.filter(stage=>stage.status==="completed").length,activeStages=stages.filter(stage=>stage.status==="active").map(stage=>stage.code).join(", "),delayed=leaf.filter(task=>isTaskDelayed(task)),openIssues=issues.filter(issue=>!["resolved","closed","completed"].includes(issue.status)),registered=deliverables.filter(item=>Number(item.revisionCount||0)>0),missingRequired=deliverables.filter(item=>Boolean(item.required)&&Number(item.revisionCount||0)===0),approvalPending=registered.filter(item=>!["approved","completed"].includes(String(item.status||"").toLowerCase())),upcoming=leaf.filter(task=>task.status!=="completed"&&task.plannedEnd).sort((a,b)=>(a.plannedEnd||"").localeCompare(b.plannedEnd||"")).slice(0,6);
   const processes=gateProcesses(gates);
-  const active=processes.find(p=>selection?.project===project.id&&selection.process===p.id)??processes[0];
+  const active=processes[0];
+  const preferenceKey=userId?"v2-gate-view:"+JSON.stringify([userId,project.id]):undefined;
   const currentGate=active?.current;
   const passedCount=processes.reduce((sum,p)=>sum+p.passed,0);
   const gateBrief=processes.map(p=>p.name+" 통과 "+p.passed+"/"+p.items.length+" · 조건부 "+p.conditional+" · "+(p.current?"현재 "+gateTitle(p.current):"검토 종료")).join(" / ");
@@ -89,20 +132,8 @@ export function GateProjectDashboard({project,tasks,onOpenTask,onNavigate,onEdit
         <small>{currentGate?decisionLabel(currentGate.decision||currentGate.status):active.conditional?"조건부 승인 "+active.conditional+"건":"승인 완료"}</small></article>}</>:
       <><article><span>완료 업무</span><b>{completed}/{leaf.length}</b></article><article><span>미완료 업무</span><b>{leaf.length-completed}건</b></article></>}</>}<article className={delayed.length?"risk":""}><button type="button" className="wv2-delayed-task-link" onClick={()=>onNavigate("delayed")} aria-label={`지연 Task ${delayed.length}건 보기`}><span>지연 Task</span><b>{delayed.length}</b></button></article><article className={missingRequired.length?"warn":""}><span>등록 산출물</span><b>{registered.length}/{deliverables.length}</b><small>필수 미등록 {missingRequired.length} · 승인 대기 {approvalPending.length}</small></article><article><span>열린 이슈</span><b>{openIssues.length}</b></article></div>
     {production?<section className="wv2-project-gate-panel"><header><div><b>P1~P6 생산 진행 현황</b><span>WBS 하위 Task 실적 기준</span></div></header><div className="wv2-gate-flow wv2-production-flow">{stages.map((stage,index)=>{const Icon=productionIcons[index];return <div className="wv2-gate-node-wrap" key={stage.code}><button className={stage.status==="completed"?"passed":stage.status==="active"?"review":"planned"} disabled={!stage.taskId} onClick={()=>stage.taskId&&onOpenTask(stage.taskId,"detail")} title={stage.code+" "+stage.name}><Icon size={32} aria-hidden="true"/><b className="wv2-production-title">{stage.code} {stage.name||"미등록"}</b><span>진행 : {stage.progress}% (계획 : {stage.plannedProgress===null?"—":stage.plannedProgress+"%"})</span><span className={stage.delay!==null&&stage.delay>0?"wv2-production-delay":""} title="오늘까지의 계획 진척률 − 실제 진척률. 계획은 달력일 기준 균등 배분합니다.">지연 : {stage.delay===null?"—":stage.delay+"%p"}</span><small>Task 완료 {stage.completed}/{stage.total}</small></button></div>})}</div></section>:null}
-    {active&&<section className="wv2-project-gate-panel project-process">
-      {processes.length>1&&<div className="project-process-tabs" role="group" aria-label="Gate 프로세스 선택">
-        {processes.map(p=><button type="button" key={p.id} aria-pressed={active.id===p.id}
-          onClick={()=>select({project:project.id,process:p.id})}>
-          {p.name}{processes.some(other=>other.id!==p.id&&other.name===p.name)&&p.version?" "+p.version:""} <b>{p.passed}/{p.items.length}</b>
-        </button>)}
-      </div>}
-      <header><div><b>{active.name} 진행 현황</b>
-        <span>통과 {active.passed}/{active.items.length}
-          {active.total&&active.total>active.items.length?" · 전체 "+active.total+"단계 중 "+active.items.length+"단계 적용":""}
-          {active.conditional?" · 조건부 승인 "+active.conditional+"건":""}</span>
-      </div><em>{currentGate?"현재 "+gateCode(currentGate)+" · "+(currentGate.plannedDate||"검토일 미정"):active.conditional?"검토 종료":"전체 통과"}</em></header>
-      <GateFlow key={project.id+active.id} gates={active.items} onOpen={taskId=>onOpenTask(taskId,"detail")}/>
-    </section>}
+    {active&&<GateProcessPanel key={preferenceKey??project.id} storageKey={preferenceKey} processes={processes}
+      onOpen={taskId=>onOpenTask(taskId,"detail")}/>}
     <nav className="wv2-project-shortcuts" aria-label="프로젝트 바로가기"><button onClick={()=>onNavigate("gantt")}><GanttChartSquare size={18}/><span><b>프로젝트 간트</b><small>일정 흐름 확인</small></span></button><button onClick={()=>onNavigate("wbs")}><Table2 size={18}/><span><b>WBS·실적</b><small>지연 {delayed.length}</small></span></button><button onClick={()=>onNavigate("documents")}><FileStack size={18}/><span><b>문서·산출물</b><small>필수 미등록 {missingRequired.length}</small></span></button><button onClick={()=>onNavigate("issues")}><AlertTriangle size={18}/><span><b>이슈·리스크</b><small>열린 항목 {openIssues.length}</small></span></button><button onClick={()=>onNavigate("reports")}><MessageSquareText size={18}/><span><b>보고·회의</b><small>보고자료 확인</small></span></button></nav>
     <div className="body dashboard-action-grid"><section><header><b>확인 필요한 일정</b><span>{delayed.length?delayed.length+"건 지연":"다가오는 일정 "+upcoming.length+"건"}</span></header>{priorityTasks.map(task=><button key={task.id} onClick={()=>onOpenTask(task.id,"detail")}><span><b>{task.wbsCode} {task.name}</b><small>{task.assigneeName||"미배정"} · 종료 {task.plannedEnd||"미정"}</small></span><em>{task.progress}%</em></button>)}{!priorityTasks.length&&<p className="wv2-dashboard-empty">확인 필요한 일정이 없습니다.</p>}<footer><button onClick={()=>onNavigate("wbs")}>전체 일정 보기 <ChevronRight size={18}/></button></footer></section>
       <section><header><b>열린 이슈·리스크</b><span>{openIssues.length}건</span></header>{priorityIssues.map(issue=><button key={issue.id} onClick={()=>issue.taskId?onOpenTask(issue.taskId,"issue"):onNavigate("issues")}><span><b>{issue.title}</b><small>{issue.ownerName||"담당자 미지정"}{issue.dueDate?" · 기한 "+issue.dueDate:""}</small></span><em className={issue.severity==="critical"||issue.severity==="high"?"risk":""}>{severityLabel(issue.severity)}</em></button>)}{!priorityIssues.length&&<p className="wv2-dashboard-empty">열린 이슈·리스크가 없습니다.</p>}<footer><button onClick={()=>onNavigate("issues")}>전체 이슈 보기 <ChevronRight size={18}/></button></footer></section>
