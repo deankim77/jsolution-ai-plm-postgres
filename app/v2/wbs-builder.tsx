@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState,type DragEvent} from "react";
-import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,Diamond,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Unlink} from "lucide-react";
+import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,Diamond,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Undo2,Unlink} from "lucide-react";
 import {applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type SourceRef,type Task} from "../../lib/wbs-builder";
 import {templateTypeOf} from "../../lib/template-type";
 import {filterCollapsedWbs,useSharedWbsCollapse,WbsCollapseChevron} from "./wbs-collapse-state";
@@ -63,6 +63,19 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
        e.stopPropagation();
        update(()=>tasks.map(row=>row.id===task.id?{...row,refs:row.refs?.filter(r=>r!==ref)}:row),"연결을 해제했습니다. 변경 저장을 눌러 반영하세요.");
      }}><Unlink size={18}/>연결 해제</button>;
+ }
+ async function undoInsertion(task:Task,ref:SourceRef){
+   if(saving||task.kind!=="task"||ref.mode!=="insert")return;
+   if(task.refs?.some(r=>r.mode==="link")){
+     say("이 업무에 연결된 다른 Gate를 먼저 연결 해제해 주세요.");return;
+   }
+   if(task.progress>0||task.status==="completed"||task.deliverables.some(d=>d.status&&d.status!=="planned")){
+     say("실적이나 산출물 이력이 있는 업무는 삽입 해제할 수 없습니다.");return;
+   }
+   const count=tasks.filter(t=>t.predecessorCode===task.wbsCode).length;
+   const warning=count?" 후속 업무 "+count+"건의 선행 관계도 해제됩니다.":"";
+   if(!await confirm("삽입 해제","‘"+task.wbsCode+" "+task.name+"’ 업무를 현재 WBS에서 삭제할까요? 원본 템플릿은 유지됩니다."+warning,true))return;
+   if(update(()=>arrange(tasks.filter(t=>t.id!==task.id)),"삽입을 해제했습니다. 변경 저장을 눌러 반영하세요.")&&selected===task.id)select("");
  }
  function insert(keys:Set<string>,id:string,where:Placement|"link"){
    if(update(()=>applySource(tasks,source,keys,id,where,project.startDate,roles),where==="link"?"기존 업무를 연결했습니다.":"선택한 업무를 삽입했습니다.")){
@@ -135,7 +148,9 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
      <b>{t.wbsCode}</b>
      {editing===t.id?<input autoFocus aria-label="업무명" defaultValue={t.name} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=t.name;edit("")}}} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==t.name)onChange(tasks.map(v=>v.id===t.id?{...v,name}:v));edit("")}}/>:
        <span className="builder-name" title={t.name} onDoubleClick={()=>edit(t.id)}>{t.name}</span>}
-     {t.refs?.map(r=>r.mode==="link"?unlinkButton(t,r):<small key={r.item} title={r.title}>삽입</small>)}
+     {t.refs?.map(r=>r.mode==="link"?unlinkButton(t,r):<button type="button" className="builder-unlink" key={r.source+":"+r.item}
+       title={r.title+" 삽입 해제"} aria-label={t.wbsCode+" "+t.name+" 삽입 해제"}
+       onClick={e=>{e.stopPropagation();void undoInsertion(t,r)}}><Undo2 size={18}/>삽입 해제</button>)}
      <small>{t.kind==="summary"?"그룹":t.taskType==="gate"?"Gate":t.assigneeName}</small>
     </div>)}
     <div className="builder-end" data-drop={over==="end"?"inside":""} onClick={()=>select("")} onDragOver={e=>{e.preventDefault();mark("end")}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,"","end")}>{tasks.length?"맨 끝에 추가":"오른쪽에서 업무를 끌어오거나 새 그룹을 추가하세요."}</div>
