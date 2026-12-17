@@ -31,11 +31,14 @@ export function writeReferences(raw:unknown,tasks:Array<{clientKey:string;refs?:
   return JSON.stringify({...snapshot(raw),wbsReferences:next});
 }
 
-export type Activity={id:string;name:string;wbsCode:string;taskType:string;status:string;issues:number;missing:string[]};
+export type Activity={parentId?:string|null;id:string;name:string;wbsCode:string;taskType:string;status:string;issues:number;missing:string[]};
 export function reviewScope(refs:References,rows:Activity[],gateId:string){
   const key=refs[gateId]?.find(r=>r.mode==="insert");
-  if(!key)return;
-  const members=rows.filter(t=>t.taskType!=="gate"&&refs[t.id]?.some(r=>r.source===key.source&&r.stage===key.stage));
+  const gate=rows.find(t=>t.id===gateId);
+  if(!key&&(!gate?.parentId||!Object.keys(refs).length))return;
+  const members=rows.filter(t=>t.taskType!=="gate"&&(key
+    ?refs[t.id]?.some(r=>r.source===key.source&&r.stage===key.stage)
+    :t.parentId===gate?.parentId&&!refs[t.id]?.some(r=>r.mode==="insert")));
   const missingDeliverables=[...members,...rows.filter(t=>t.id===gateId)].flatMap(t=>t.missing.map(name=>({name,wbsCode:t.wbsCode})));
   const incompleteTasks=members.filter(t=>t.status!=="completed").map(({wbsCode,name})=>({wbsCode,name}));
   return {missingDeliverables,incompleteTasks,counts:{activityCount:members.length,completedActivityCount:members.length-incompleteTasks.length,

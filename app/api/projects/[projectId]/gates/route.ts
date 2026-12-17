@@ -1,5 +1,6 @@
 import {readReferences,reviewScope} from "../../../../../lib/wbs-references";
-import {readGateActivities} from "../../../../../db/wbs-reference-repository";
+import {gateOriginResolver} from "../../../../../lib/project-gate-process";
+import {readGateActivities,readGateTemplates} from "../../../../../db/wbs-reference-repository";
 import { getLegacyDbCompat } from "../../../../../db/postgres-d1-compat";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {canManageProject,contextErrorResponse,requireProjectAccess,resolveRequestContext} from "../../../../../db/request-context";
@@ -34,8 +35,14 @@ export async function GET(request:Request,{params}:{params:Promise<{projectId:st
     WHERE w.project_id=? AND w.task_type='gate' ORDER BY w.sort_order`).bind(projectId).all();
   const refs=readReferences((project as {snapshot:string}).snapshot);
   const activities=Object.keys(refs).length?await readGateActivities(context.companyId,projectId):[];
+  const versions=new Set<string>();
+  for(const row of rows.results??[]){
+    const ref=refs[row.taskId]?.find(r=>r.mode==="insert");
+    if(ref)versions.add(ref.source);
+  }
+  const origin=gateOriginResolver((project as {snapshot:string}).snapshot,refs,await readGateTemplates(context.companyId,[...versions]));
   const gates=(rows.results??[]).map((row:any)=>({...row,gateCode:normalizeGateCode(row.gateCode),
-    ...reviewScope(refs,activities,row.taskId)?.counts}));
+    origin:origin({...row,gateCode:normalizeGateCode(row.gateCode)}),...reviewScope(refs,activities,row.taskId)?.counts}));
   const stale=gates.filter((gate:any)=>gateCompleted(gate.decision)&&(gate.status!=="completed"||Number(gate.progress)!==100));
   if(stale.length){
     const now=Math.floor(Date.now()/1000);
@@ -57,7 +64,7 @@ export async function POST(request:Request,{params}:{params:Promise<{projectId:s
   const missing=await db.prepare(`SELECT d.name,w.wbs_code AS wbsCode FROM deliverables d JOIN wbs_tasks w ON w.id=d.task_id WHERE d.project_id=? AND w.parent_id=? AND d.required=1 AND d.status NOT IN ('approved','completed') ORDER BY w.sort_order,d.created_at`).bind(projectId,gate.parentId).all();
   const project=await db.prepare("SELECT template_snapshot AS snapshot FROM projects WHERE id=? AND company_id=?").bind(projectId,context.companyId).first() as {snapshot:string};
   const refs=readReferences(project.snapshot);
-  const scope=refs[gate.id]?reviewScope(refs,await readGateActivities(context.companyId,projectId),gate.id):undefined;
+  const scope=Object.keys(refs).length?reviewScope(refs,await readGateActivities(context.companyId,projectId),gate.id):undefined;
   const incompleteTasks=scope?.incompleteTasks??incomplete.results??[],missingDeliverables=scope?.missingDeliverables??missing.results??[];
   const warnings=decision==="PASS"&& (incompleteTasks.length||missingDeliverables.length)
     ? {incompleteTasks,missingDeliverables,message:`미완료 활동 ${incompleteTasks.length}건 · 필수 산출물 미충족 ${missingDeliverables.length}건을 확인하고 승인했습니다.`}

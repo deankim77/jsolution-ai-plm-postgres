@@ -1,0 +1,21 @@
+.wv2-project-dashboard .project-process-tabs {
+  display:flex;align-items:center;gap:6px;overflow-x:auto;
+  padding:10px 14px;border-bottom:1px solid var(--v2-border-color);
+}
+.project-process-tabs button {
+  display:inline-flex;align-items:center;gap:9px;white-space:nowrap;
+  height:var(--v2-control-height);padding:0 12px;
+  border:1px solid var(--v2-border-color);border-radius:var(--v2-radius-sm);
+  background:var(--v2-surface-content);color:var(--v2-color-ink);
+  font:inherit;font-size:var(--v2-font-size-control);cursor:pointer;
+}
+.project-process-tabs button:hover,.project-process-tabs button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--v2-color-primary) 9%,var(--v2-surface-content));
+  color:var(--v2-color-primary-dark);border-color:var(--v2-color-primary);
+}
+.wv2-project-dashboard .project-process>header {flex-wrap:wrap}
+.project-process .project-process-flow .wv2-gate-node-wrap>button {height:100%;grid-template-columns:minmax(0,1fr)}
+.project-process .project-process-flow .wv2-gate-node-wrap>button>b {
+  max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;
+  font-size:var(--v2-font-size-card-title);
+}

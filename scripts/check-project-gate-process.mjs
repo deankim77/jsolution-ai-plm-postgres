@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import {gateOriginResolver,gateProcesses} from "../lib/project-gate-process.ts";
+import {reviewScope} from "../lib/wbs-references.ts";
+import {examples} from "./gate-examples.mjs";
+
+const templates=examples.map(t=>({...t,id:t.code,version:"v1.0"}));
+const refs={};
+const insert=(id,template,index)=>{
+  refs[id]=[{mode:"insert",source:template.id,stage:"G"+index,item:"G"+index+"-REVIEW",title:template.name+" · 승인"}];
+};
+insert("a",templates[0],1);
+insert("b",templates[0],4);
+insert("c",templates[0],6);
+insert("d",templates[2],13);
+const origin=gateOriginResolver({},refs,templates);
+const row=(id,decision,name="승인")=>{
+  const gate={taskId:id,decision,gateCode:"1.7",name};
+  return {...gate,origin:origin(gate)};
+};
+assert.deepEqual(gateProcesses([]),[]);
+const base=row("legacy","PASS","G1 착수 승인");
+const [single]=gateProcesses([base]);
+assert.equal(single.items.length,1);
+assert.equal(single.current,undefined);
+const groups=gateProcesses([row("b","CONDITIONAL_PASS"),base,row("a","PASS"),row("c",null),row("d",null)]);
+assert.equal(groups.length,3);
+assert.equal(groups[0].code,"G1");
+const fda=groups[1];
+assert.deepEqual(fda.items.map(g=>g.origin.code),["G1","G4","G6"]);
+assert.deepEqual([fda.passed,fda.conditional,fda.items.length,fda.total,fda.current.taskId],[1,1,3,6,"c"]);
+assert.equal(groups[2].total,13);
+const seeded=gateOriginResolver({templateName:templates[1].name,definition:templates[1].definition},{},[]);
+assert.equal(seeded(base).total,5);
+const missing=gateOriginResolver({},refs,[]);
+assert.equal(missing(row("d",null)).name,templates[2].name);
+refs.linked=[{mode:"link",source:templates[0].id,stage:"G1"}];
+refs.extra=[{mode:"insert",source:templates[0].id,stage:"G1"}];
+const activities=["legacy","a","linked","extra","other"].map((id,i)=>({id,parentId:"parent",taskType:i<2?"gate":"normal",issues:0,missing:[],status:"planned",name:id}));
+assert.deepEqual(reviewScope(refs,activities,"legacy").incompleteTasks.map(t=>t.name),["linked","other"]);
+assert.deepEqual(reviewScope(refs,activities,"a").incompleteTasks.map(t=>t.name),["linked","extra"]);
+console.log("Project gate process checks passed");
