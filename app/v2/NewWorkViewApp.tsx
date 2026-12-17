@@ -1,5 +1,7 @@
 "use client";
 
+import {WbsBuilder} from "./wbs-builder";
+import type {Task,Deliverable} from "../../lib/wbs-builder";
 import {isTaskDelayed,wbsDisplayStatus} from "../../lib/task-delay";
 import {invalidateSharedDashboard} from "./dashboard-data-store";
 
@@ -38,11 +40,9 @@ import {workspaceEnabled} from "../../lib/feature-settings";
 import {loadPinnedTabs,type PinnedView} from "./pinned-tabs-settings";
 
 type Project=V2Project;
-type Deliverable={id?:string;name:string;type?:string;required?:boolean;status?:string;documentKind?:"document"|"drawing"};
-type Task={id:string;wbsCode:string;parentId?:string|null;parentCode?:string|null;level:number;sortOrder:number;kind:"summary"|"task";name:string;taskType:"normal"|"gate";durationDays:number;plannedStart?:string;plannedEnd?:string;predecessorCode?:string;roleCode?:string;assigneeUserId?:string;assigneeName?:string;completionActor?:string;completionCriteria?:string;progress:number;status:string;deliverables:Deliverable[];issueCount?:number;draft?:boolean};
 type BaselineTask={taskId:string;wbsCode:string;name:string;plannedStart?:string;plannedEnd?:string;durationDays:number;sortOrder:number};
 type BaselineData={baseline:null|{id:string;version:number;name:string;capturedAt:number};tasks:BaselineTask[];summary:{changed:number;delayed:number;ahead:number;maxDelayDays:number}};
-type WorkView="list"|"timeline"|"gantt"|"kanban"|"calendar"|"issues"|"edit";
+type WorkView="list"|"timeline"|"gantt"|"kanban"|"calendar"|"issues"|"builder"|"edit";
 type PanelTab="detail"|"actual"|"deliverable"|"issue"|"gate"|"history"|"ai"|"filter";
 type DeliverableRegistrationRequest={key:number;mode:"deliverable"|"drawing";deliverableId?:string;projectId?:string;taskId?:string;standalone?:boolean};
 type WorkspaceView="portfolio"|"projects"|"dashboard"|"edit-project"|"create-project"|"templates"|"template-editor"|"workflow-templates"|"wbs"|"documents"|"product-data"|"bom-compare"|"cost"|"workflows"|"create-workflow"|"ecr"|"create-ecr"|"quality"|"create-quality"|"issues"|"reports"|"my-work"|"my-ai"|"settings"|"artifact-preview"|"document-preview";
@@ -60,7 +60,7 @@ type ColumnKey="type"|"start"|"end"|"assignee"|"deliverables"|"issues"|"progress
 
 const viewTabs:[WorkView,string,ComponentType<{size?:number}>][]=[
   ["list","목록",List],["timeline","타임라인",ChartNoAxesGantt],["gantt","간트",GanttChartSquare],
-  ["kanban","칸반",Columns3],["calendar","캘린더",CalendarDays],["issues","이슈·리스크",AlertTriangle],["edit","WBS 편집",Table2],
+  ["kanban","칸반",Columns3],["calendar","캘린더",CalendarDays],["issues","이슈·리스크",AlertTriangle],["builder","WBS 구성",Workflow],["edit","WBS 편집",Table2],
 ];
 const panelTabs:[PanelTab,string][]=[["detail","상세"],["actual","실적"],["deliverable","산출물"],["issue","이슈·협업"],["gate","Gate"],["history","이력"],["ai","AI 대화"]];
 const statusLabel=(status:string)=>status==="delayed"?"지연":status==="completed"?"완료":status==="review"?"완료 검토":status==="active"?"진행 중":status==="hold"?"보류":status==="stopped"?"중단":status==="preparing"?"준비 중":"예정";
@@ -72,7 +72,8 @@ const parseDay=(value?:string)=>value?Date.parse(`${value}T00:00:00Z`):Number.Na
 const formatDay=(value:number)=>new Date(value).toISOString().slice(0,10);
 const addDays=(value:number,days:number)=>value+days*DAY;
 const recalculateSchedule=(source:Task[])=>{const next=source.map(task=>({...task}));const byCode=new Map(next.map(task=>[task.wbsCode,task]));for(let pass=0;pass<next.length;pass++){let changed=false;for(const task of next){if(task.kind==="summary")continue;const predecessor=task.predecessorCode?byCode.get(task.predecessorCode):undefined;const plannedStart=task.plannedStart?toBusinessDate(task.plannedStart):undefined;const dependencyStart=predecessor?.plannedEnd?nextBusinessDate(predecessor.plannedEnd):undefined;const start=plannedStart&&dependencyStart?(plannedStart>dependencyStart?plannedStart:dependencyStart):plannedStart||dependencyStart;if(start){const end=endFromDuration(start,task.durationDays);if(task.plannedStart!==start||task.plannedEnd!==end){task.plannedStart=start;task.plannedEnd=end;changed=true}}}if(!changed)break}for(let index=next.length-1;index>=0;index--){const group=next[index];if(group.kind!=="summary")continue;const children=next.slice(index+1).filter((item,childIndex)=>{const absolute=index+1+childIndex;if(item.level<=group.level)return false;return !next.slice(index+1,absolute).some(candidate=>candidate.level<=group.level)});const leaves=children.filter(item=>item.kind==="task");const starts=leaves.map(item=>item.plannedStart).filter(Boolean) as string[],ends=leaves.map(item=>item.plannedEnd).filter(Boolean) as string[];if(starts.length)group.plannedStart=starts.sort()[0];if(ends.length)group.plannedEnd=ends.sort().at(-1);if(leaves.length){group.durationDays=group.plannedStart&&group.plannedEnd?durationFromRange(group.plannedStart,group.plannedEnd):0;group.progress=Math.round(leaves.reduce((sum,item)=>sum+item.progress,0)/leaves.length);group.status=leaves.every(item=>item.status==="completed")?"completed":leaves.some(item=>item.status==="active"||item.progress>0)?"active":leaves.some(item=>item.status==="hold")?"hold":"planned"}}return next};
-const normalizeHierarchy=(source:Task[])=>{const counters=[0,0,0,0,0],stack:Task[]=[];const next=source.map((task,index)=>{const level=Math.max(1,Math.min(5,index===0?1:Math.min(task.level,(source[index-1]?.level||1)+1)));counters[level-1]++;for(let cursor=level;cursor<5;cursor++)counters[cursor]=0;const copy={...task,level,sortOrder:index,wbsCode:counters.slice(0,level).join("."),parentId:level>1?stack[level-2]?.id||null:null};stack[level-1]=copy;stack.length=level;return copy});for(let index=0;index<next.length;index++)next[index].kind=Boolean(next[index+1]&&next[index+1].level>next[index].level)?"summary":"task";return recalculateSchedule(next)};
+const normalizeHierarchy=(source:Task[])=>{const counters=[0,0,0,0,0],stack:Task[]=[];const next=source.map((task,index)=>{const level=Math.max(1,Math.min(5,index===0?1:Math.min(task.level,(source[index-1]?.level||1)+1)));counters[level-1]++;for(let cursor=level;cursor<5;cursor++)counters[cursor]=0;const copy={...task,level,sortOrder:index,wbsCode:task.wbsCode&&!/^\d+(\.\d+)*$/.test(task.wbsCode)?task.wbsCode:counters.slice(0,level).join("."),parentId:level>1?stack[level-2]?.id||null:null};stack[level-1]=copy;stack.length=level;return copy});for(let index=0;index<next.length;index++)next[index].kind=Boolean(next[index+1]&&next[index+1].level>next[index].level)?"summary":"task";const remap=new Map(source.map((old,i)=>[old.wbsCode,next[i].wbsCode]));
+  return recalculateSchedule(next.map(t=>({...t,predecessorCode:t.predecessorCode?remap.get(t.predecessorCode):undefined})))};
 const defaultFilter:FilterState={statuses:[],assignee:"",flags:[],levels:[]};
 const defaultColumns:ColumnKey[]=["type","start","end","assignee","deliverables","issues","progress","status","actual"];
 const taskRange=(tasks:Array<{plannedStart?:string;plannedEnd?:string}>)=>{
@@ -93,6 +94,7 @@ export default function NewWorkViewApp(){
   const [loading,setLoading]=useState(true);
   const [loadError,setLoadError]=useState("");
   const [view,setView]=useState<WorkView>("list");
+  useEffect(()=>{if(project?.status!=="preparing"&&(view==="builder"||view==="edit"))setView("list")},[project?.status,view]);
   const [projectPlmView,setProjectPlmView]=useState<PlmView>(null);
   const showWbsToolbar=projectPlmView===null&&["list","timeline","gantt","edit"].includes(view);
   const [contextOpen,setContextOpen]=useState(true);
@@ -113,6 +115,10 @@ export default function NewWorkViewApp(){
   const [toolbarMenu,setToolbarMenu]=useState<"sort"|"columns"|null>(null);
   useEffect(()=>{if(!showWbsToolbar)setToolbarMenu(null)},[showWbsToolbar]);
   const [saving,setSaving]=useState(false);
+  const activeProjectId=useRef(project?.id);
+  useEffect(()=>{activeProjectId.current=project?.id},[project?.id]);
+  const [loadedWbs,setLoadedWbs]=useState("");
+  const [builderDirty,setBuilderDirty]=useState(false);
   const [saveNotice,setSaveNotice]=useState("");
   const [statusSaving,setStatusSaving]=useState(false);
   const [statusNotice,setStatusNotice]=useState("");
@@ -222,7 +228,7 @@ export default function NewWorkViewApp(){
     if(!project?.id)return;
     const controller=new AbortController();
     fetch(`/api/projects/${project.id}/wbs`,{cache:"no-store",signal:controller.signal}).then(async response=>{if(!response.ok)throw new Error();return response.json()}).then((data:{tasks?:Task[];roles?:ProjectRole[];members?:ProjectMember[]})=>{
-      const next=recalculateSchedule(data.tasks??[]);const preferred=pendingTask?.projectId===project.id&&next.some(item=>item.id===pendingTask.taskId)?pendingTask.taskId:"";setTasks(next);queueMicrotask(()=>window.dispatchEvent(new CustomEvent("v2-project-issues-updated",{detail:{projectId:project.id}})));setRoles(data.roles??[]);setMembers(data.members??[]);setSelectedId(preferred||next.find(item=>item.kind==="task")?.id||next[0]?.id||"");if(preferred){setPanelTab(pendingTask!.tab);setPanelOpen(true);setPendingTask(null)}setLoadError("");
+      if(controller.signal.aborted)return;setLoadedWbs(project.id);setBuilderDirty(false);setSaveNotice("");const next=recalculateSchedule(data.tasks??[]);const preferred=pendingTask?.projectId===project.id&&next.some(item=>item.id===pendingTask.taskId)?pendingTask.taskId:"";setTasks(next);queueMicrotask(()=>window.dispatchEvent(new CustomEvent("v2-project-issues-updated",{detail:{projectId:project.id}})));setRoles(data.roles??[]);setMembers(data.members??[]);setSelectedId(preferred||next.find(item=>item.kind==="task")?.id||next[0]?.id||"");if(preferred){setPanelTab(pendingTask!.tab);setPanelOpen(true);setPendingTask(null)}setLoadError("");
     }).catch(error=>{if(error instanceof DOMException&&error.name==="AbortError")return;setTasks([]);setSelectedId("");setLoadError("WBS 데이터를 불러오지 못했습니다.")}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
     return()=>controller.abort();
   },[project?.id]);
@@ -252,7 +258,7 @@ export default function NewWorkViewApp(){
   const openSearchResult=(result:SearchResult)=>{const next=projects.find(item=>item.id===result.projectId);if(next)setProject(next);setGlobalOpen(false);if(result.kind==="project"){setWorkspaceView("wbs");return}if(result.kind==="document"&&!result.taskId){setWorkspaceView("documents");return}if(result.kind==="issue"&&!result.taskId){setWorkspaceView("issues");return}if(result.taskId)openWorkspaceTask(result.projectId,result.taskId,result.kind==="document"?"deliverable":result.kind==="issue"?"issue":"detail")};
   const selectTask=(id:string)=>{setSelectedId(id);setPanelTab("detail");setPanelOpen(true)};
   const addTask=(preset:Partial<Task>={})=>{
-    if(!project)return;
+    if(!project||project.status!=="preparing"||saving||statusSaving)return;
     const nextNumber=String(Math.max(0,...tasks.map(task=>Number(task.wbsCode.split(".")[0])||0))+1);
     const next:Task={id:`draft-${Date.now()}`,wbsCode:nextNumber,level:1,sortOrder:tasks.length,kind:"task",name:"새 업무",taskType:"normal",durationDays:1,plannedStart:preset.plannedStart??project.startDate,plannedEnd:preset.plannedEnd??preset.plannedStart??project.startDate,completionCriteria:"",progress:0,status:preset.status??"planned",deliverables:[],draft:true,...preset};
     setTasks(current=>normalizeHierarchy([...current,next]));setSelectedId(next.id);setPanelTab("detail");setPanelOpen(true);
@@ -264,7 +270,7 @@ export default function NewWorkViewApp(){
     const selected=new Set(ids),roots=current.map((item,index)=>({item,index})).filter(({item})=>selected.has(item.id)).filter(({item,index})=>!current.slice(0,index).some((candidate,candidateIndex)=>selected.has(candidate.id)&&candidate.level<item.level&&!current.slice(candidateIndex+1,index+1).some(between=>between.level<=candidate.level)));
     if(!roots.length)return current;
     const insertions=new Map<number,Task[]>(),sourceCodeByClone=new Map<string,string|undefined>(),cloneIdBySourceCode=new Map<string,string>();
-    roots.forEach(({item,index},rootIndex)=>{let end=index+1;if(includeChildren)while(end<current.length&&current[end].level>item.level)end++;const block=current.slice(index,end);const idMap=new Map(block.map((source,row)=>[source.id,`draft-copy-${Date.now()}-${rootIndex}-${row}`]));const clones=block.map(source=>{const id=idMap.get(source.id)!;cloneIdBySourceCode.set(source.wbsCode,id);sourceCodeByClone.set(id,source.predecessorCode);return {...source,id,wbsCode:"",parentId:null,parentCode:null,sortOrder:0,assigneeUserId:undefined,assigneeName:undefined,progress:0,status:"planned",deliverables:source.deliverables.map(output=>({...output,id:undefined})),draft:true}});insertions.set(end-1,[...(insertions.get(end-1)||[]),...clones])});
+    roots.forEach(({item,index},rootIndex)=>{let end=index+1;if(includeChildren)while(end<current.length&&current[end].level>item.level)end++;const block=current.slice(index,end);const idMap=new Map(block.map((source,row)=>[source.id,`draft-copy-${Date.now()}-${rootIndex}-${row}`]));const clones=block.map(source=>{const id=idMap.get(source.id)!;cloneIdBySourceCode.set(source.wbsCode,id);sourceCodeByClone.set(id,source.predecessorCode);return {...source,id,refs:[],wbsCode:"",parentId:null,parentCode:null,sortOrder:0,assigneeUserId:undefined,assigneeName:undefined,progress:0,status:"planned",deliverables:source.deliverables.map(output=>({...output,id:undefined})),draft:true}});insertions.set(end-1,[...(insertions.get(end-1)||[]),...clones])});
     const expanded=current.flatMap((item,index)=>[item,...(insertions.get(index)||[])]),normalized=normalizeHierarchy(expanded),codeById=new Map(normalized.map(item=>[item.id,item.wbsCode]));
     const result=normalized.map(item=>{if(!sourceCodeByClone.has(item.id))return item;const predecessorCloneId=cloneIdBySourceCode.get(sourceCodeByClone.get(item.id)||"");return {...item,predecessorCode:predecessorCloneId?codeById.get(predecessorCloneId):undefined}});
     const firstClone=result.find(item=>sourceCodeByClone.has(item.id));if(firstClone)queueMicrotask(()=>setSelectedId(firstClone.id));return recalculateSchedule(result);
@@ -272,7 +278,7 @@ export default function NewWorkViewApp(){
   const removeTask=async(id:string)=>{const task=tasks.find(item=>item.id===id);if(!task)return;const confirmed=await askConfirm("업무 삭제",`\'${task.name}\'${task.kind==="summary"?" 및 모든 하위 업무를":"를"} 삭제할까요?`,true);if(!confirmed)return;setTasks(current=>{const index=current.findIndex(item=>item.id===id);let end=index+1;while(end<current.length&&current[end].level>task.level)end++;return normalizeHierarchy([...current.slice(0,index),...current.slice(end)])});setSelectedId("")};
   const patchTask=(id:string,patch:Partial<Task>)=>setTasks(current=>{const changed=current.map(task=>{if(task.id!==id)return task;const next={...task,...patch};if(task.kind!=="summary"&&patch.plannedEnd&&task.plannedStart&&!patch.plannedStart&&!patch.durationDays)next.durationDays=durationFromRange(task.plannedStart,patch.plannedEnd);if(task.kind!=="summary"&&(patch.plannedStart||patch.durationDays)&&next.plannedStart)next.plannedEnd=endFromDuration(next.plannedStart,next.durationDays);return next});if(project?.id)queueMicrotask(()=>window.dispatchEvent(new CustomEvent("v2-project-data-updated",{detail:{projectId:project.id}})));return recalculateSchedule(changed)});
   const saveWbs=async()=>{
-    if(!project||saving)return;
+    if(!project||project.status!=="preparing"||loadedWbs!==project.id||saving)return;
     setSaving(true);setSaveNotice("");
     const byCode=new Map(tasks.map(task=>[task.wbsCode,task]));
     const payload={tasks:tasks.map(task=>({
@@ -280,7 +286,7 @@ export default function NewWorkViewApp(){
       taskType:task.taskType,durationDays:task.durationDays,plannedStart:task.plannedStart,plannedEnd:task.plannedEnd,
       predecessorClientKey:task.predecessorCode?byCode.get(task.predecessorCode)?.id:undefined,roleCode:task.roleCode,
       assigneeUserId:task.assigneeUserId,completionActor:task.completionActor,completionCriteria:task.completionCriteria,
-      deliverables:task.deliverables,
+      deliverables:task.deliverables,refs:task.refs,
     }))};
     try{
       const response=await fetch(`/api/projects/${project.id}/wbs`,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
@@ -289,11 +295,11 @@ export default function NewWorkViewApp(){
       const refreshed=await fetch(`/api/projects/${project.id}/wbs`,{cache:"no-store"});
       if(!refreshed.ok)throw new Error("저장된 WBS를 다시 불러오지 못했습니다.");
       const data=await refreshed.json() as {tasks?:Task[]};
-      const next=recalculateSchedule(data.tasks??[]);setTasks(next);setSelectedId(next.find(item=>item.kind==="task")?.id??next[0]?.id??"");setSaveNotice("");
-    }catch(error){setSaveNotice(error instanceof Error?error.message:"WBS를 저장하지 못했습니다.");}
+      invalidateSharedDashboard();if(activeProjectId.current!==project.id)return;setBuilderDirty(false);setStatusNotice("");const next=recalculateSchedule(data.tasks??[]);setTasks(next);setSelectedId(next.find(item=>item.kind==="task")?.id??next[0]?.id??"");setSaveNotice(view==="builder"?"WBS 구성을 저장했습니다.":"");
+    }catch(error){if(activeProjectId.current===project.id)setSaveNotice(error instanceof Error?error.message:"WBS를 저장하지 못했습니다.");}
     finally{setSaving(false)}
   };
-  const changeProjectStatus=async(action:"start"|"stop"|"resume"|"complete"|"prepare",force=false)=>{if(!project||statusSaving)return;if(action==="prepare"&&!(await askConfirm("준비 상태 전환","프로젝트를 준비 상태로 전환할까요? 기존 실적·산출물과 Baseline은 유지되고 WBS 편집이 다시 활성화됩니다.")))return;const reason=action==="stop"?window.prompt("프로젝트 중단 사유를 입력해 주세요.")||"":"";if(action==="stop"&&!reason)return;setStatusSaving(true);setStatusNotice("");try{const response=await fetch(`/api/projects/${project.id}/status`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,force,reason})});const result=await response.json();if(!response.ok)throw new Error(result.error||"프로젝트 상태를 변경하지 못했습니다.");if(result.requiresConfirmation){const detail=(result.warnings??[]).slice(0,5).map((item:{message:string;taskName?:string})=>`• ${item.taskName?`${item.taskName}: `:""}${item.message}`).join("\n");if(await askConfirm("상태 변경 확인",`확인이 필요한 항목이 있습니다.\n${detail}\n그래도 계속할까요?`)){setStatusSaving(false);await changeProjectStatus(action,true)}return}const updated={...project,status:result.status};setProject(updated);setProjects(current=>current.map(item=>item.id===updated.id?updated:item));setStatusNotice(action==="start"?"프로젝트를 시작했습니다.":action==="resume"?"프로젝트를 재개했습니다.":action==="stop"?"프로젝트를 중단했습니다.":action==="prepare"?"준비 상태로 전환했습니다. WBS를 편집할 수 있습니다.":"프로젝트를 완료했습니다.");if(action==="prepare")setView("edit");if(action==="start")setView("list");window.setTimeout(()=>setStatusNotice(""),2400)}catch(reasonValue){setStatusNotice(reasonValue instanceof Error?reasonValue.message:"프로젝트 상태를 변경하지 못했습니다.")}finally{setStatusSaving(false)}};
+  const changeProjectStatus=async(action:"start"|"stop"|"resume"|"complete"|"prepare",force=false)=>{if(!project||statusSaving||saving)return;if(action==="start"&&builderDirty){setStatusNotice("WBS 구성 변경사항을 먼저 저장해 주세요.");return}if(action==="prepare"&&!(await askConfirm("준비 상태 전환","프로젝트를 준비 상태로 전환할까요? 기존 실적·산출물과 Baseline은 유지되고 WBS 구성과 WBS 편집을 다시 사용할 수 있습니다.")))return;const reason=action==="stop"?window.prompt("프로젝트 중단 사유를 입력해 주세요.")||"":"";if(action==="stop"&&!reason)return;setStatusSaving(true);setStatusNotice("");try{const response=await fetch(`/api/projects/${project.id}/status`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,force,reason})});const result=await response.json();if(!response.ok)throw new Error(result.error||"프로젝트 상태를 변경하지 못했습니다.");if(result.requiresConfirmation){const detail=(result.warnings??[]).slice(0,5).map((item:{message:string;taskName?:string})=>`• ${item.taskName?`${item.taskName}: `:""}${item.message}`).join("\n");if(await askConfirm("상태 변경 확인",`확인이 필요한 항목이 있습니다.\n${detail}\n그래도 계속할까요?`)){setStatusSaving(false);await changeProjectStatus(action,true)}return}const updated={...project,status:result.status};setProject(updated);setProjects(current=>current.map(item=>item.id===updated.id?updated:item));setStatusNotice(action==="start"?"프로젝트를 시작했습니다.":action==="resume"?"프로젝트를 재개했습니다.":action==="stop"?"프로젝트를 중단했습니다.":action==="prepare"?"준비 상태로 전환했습니다. WBS 구성과 WBS 편집을 사용할 수 있습니다.":"프로젝트를 완료했습니다.");if(action==="prepare")setView("edit");if(action==="start")setView("list");window.setTimeout(()=>setStatusNotice(""),2400)}catch(reasonValue){setStatusNotice(reasonValue instanceof Error?reasonValue.message:"프로젝트 상태를 변경하지 못했습니다.")}finally{setStatusSaving(false)}};
 
   useEffect(()=>{if(featuresLoading||workspaceEnabled(workspaceView,features))return;setActiveWorkspaceTab("my-work");setWorkspaceViewState("my-work");setPanelOpen(false);},[features,featuresLoading,workspaceView]);
   const activeWorkspace=workspaceTabs.find(item=>item.key===activeWorkspaceTab);
@@ -344,7 +350,8 @@ export default function NewWorkViewApp(){
         </header>
         {statusNotice&&<p className="wv2-status-notice">{statusNotice}</p>}
         <nav className="wv2-view-tabs" aria-label="Work View">
-          {viewTabs.map(([key,label,Icon])=><Fragment key={key}>{key==="issues"&&<span className="project-plm-tab-host"/>}<button disabled={key==="edit"&&project.status!=="preparing"} className={projectPlmView===null&&view===key?"active":""} onClick={()=>setView(key)}><Icon size={18}/>{label}</button></Fragment>)}
+          {viewTabs.map(([key,label,Icon])=><Fragment key={key}>{key==="issues"&&<span className="project-plm-tab-host"/>}<button disabled={(key==="edit"||key==="builder")&&(project.status!=="preparing"||saving||statusSaving)}
+            title={(key==="edit"||key==="builder")&&project.status!=="preparing"?(project.status==="completed"?"완료된 프로젝트입니다.":"준비 전환 후 사용할 수 있습니다."):undefined} className={projectPlmView===null&&view===key?"active":""} onClick={()=>{if(key==="builder")closePanel();setView(key)}}><Icon size={18}/>{label}</button></Fragment>)}
         </nav>
         {showWbsToolbar&&<div className="wv2-toolbar">
           <button className="wv2-add" disabled={project.status!=="preparing"} onClick={()=>addTask()}><Plus size={18}/> 업무 추가 <ChevronDown size={18}/></button>
@@ -355,14 +362,18 @@ export default function NewWorkViewApp(){
         <section className="wv2-canvas" style={showWbsToolbar?undefined:{gridRow:"span 2"}}>
           {loading&&<div className="wv2-loading">프로젝트 데이터를 불러오는 중…</div>}
           {!loading&&loadError&&<div className="wv2-project-empty compact"><AlertTriangle size={28}/><h3>{loadError}</h3></div>}
-          {!loading&&!loadError&&!tasks.length&&view!=="issues"&&<div className="wv2-project-empty compact"><Workflow size={30}/><h3>등록된 WBS가 없습니다.</h3><p>업무 추가로 첫 WBS를 구성하세요.</p><button className="wv2-add" onClick={()=>addTask()}><Plus size={18}/> 업무 추가</button></div>}
+          {!loading&&!loadError&&!tasks.length&&view!=="builder"&&view!=="issues"&&<div className="wv2-project-empty compact"><Workflow size={30}/><h3>등록된 WBS가 없습니다.</h3>{project.status==="preparing"&&<><p>WBS 구성에서 템플릿을 가져오거나 첫 업무를 추가하세요.</p><button className="wv2-add" onClick={()=>addTask()}><Plus size={18}/> 업무 추가</button></>}</div>}
           {view==="issues"&&<FilteredIssuesWorkspace key={project.id} project={project} projects={projects} tasks={tasks} scopeProjectId={project.id} onOpenTask={openProjectIssue} onAddIssue={taskId=>openWorkspaceTask(project.id,taskId,"issue",true)} onOpenFilter={openWorkspaceFilter}/>}
           {!loading&&!loadError&&tasks.length>0&&view==="list"&&<ListView headerFilter={wbsColumns.heading} tasks={visible} columns={visibleColumns} selectedId={selectedId} collapsed={collapsed} onCollapse={id=>setCollapsed(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next})} onSelect={selectTask} onActual={id=>openPanel("actual",id)} patchTask={patchTask}/>}
           {!loading&&!loadError&&tasks.length>0&&view==="timeline"&&<TimelineView tasks={visible} onSelect={selectTask}/>}
           {!loading&&!loadError&&tasks.length>0&&view==="gantt"&&<AdvancedGanttView scheduleTasks={tasks} projectId={project.id} canEdit={project.status!=="completed"} canInitializeBaseline={project.status!=="completed"} onBaselineCreated={()=>setBaselineRefresh(value=>value+1)} tasks={visible} baseline={baseline} onSelect={selectTask} onChanged={updates=>{const byId=new Map(updates.map(item=>[item.id,item]));setTasks(current=>recalculateSchedule(current.map(task=>byId.has(task.id)?{...task,...byId.get(task.id)!}:task)));setBaselineRefresh(value=>value+1)}}/>}
           {!loading&&!loadError&&tasks.length>0&&view==="kanban"&&<KanbanView tasks={tasks} onSelect={selectTask} onAdd={status=>addTask({status})} patchTask={patchTask} canAdd={project.status==="preparing"}/>}
           {!loading&&!loadError&&tasks.length>0&&view==="calendar"&&<CalendarView tasks={tasks} onSelect={selectTask} onAdd={date=>addTask({plannedStart:date,plannedEnd:date})} canAdd={project.status==="preparing"}/>}
-          {!loading&&!loadError&&tasks.length>0&&view==="edit"&&<AdvancedWbsEditor tasks={visible} roles={roles} members={members} patchTask={patchTask} onAdd={addTask} onAddRelated={addRelatedTask} onMove={moveTask} onIndent={changeIndent} onDuplicate={duplicateTasks} onRemove={removeTask} onSave={saveWbs} saving={saving} notice={saveNotice}/>}
+          {!loading&&!loadError&&view==="builder"&&project.status==="preparing"&&loadedWbs===project.id&&
+            <WbsBuilder key={project.id} project={project} projects={projects} tasks={tasks} roles={roles.map(role=>role.code)}
+              saving={saving||statusSaving} dirty={builderDirty} notice={saveNotice} confirm={askConfirm} onSave={saveWbs}
+              onChange={rows=>{setBuilderDirty(true);setSaveNotice("");setTasks(recalculateSchedule(rows))}}/>}
+          {!loading&&!loadError&&tasks.length>0&&view==="edit"&&project.status==="preparing"&&loadedWbs===project.id&&<AdvancedWbsEditor tasks={visible} roles={roles} members={members} patchTask={patchTask} onAdd={addTask} onAddRelated={addRelatedTask} onMove={moveTask} onIndent={changeIndent} onDuplicate={duplicateTasks} onRemove={removeTask} onSave={saveWbs} saving={saving} notice={saveNotice}/>}
         </section>
         </>}
         </>}

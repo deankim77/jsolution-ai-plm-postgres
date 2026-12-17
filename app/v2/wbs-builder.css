@@ -1,0 +1,50 @@
+.wv2-builder {
+  display:grid; grid-template-columns:minmax(400px,3fr) minmax(360px,2fr);
+  height:100%; min-height:0; color:var(--v2-color-ink);
+  font-size:var(--v2-font-size-body); background:var(--v2-surface-content);
+}
+.wv2-builder > section { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.wv2-builder > section + section {border-inline-start:1px solid var(--v2-border-color)}
+.wv2-builder :is(header,footer,.builder-tools,.builder-row) {
+  display:flex; align-items:center; gap:8px; padding:8px 12px;
+  border-bottom:1px solid var(--v2-border-color);
+}
+.wv2-builder header {min-height:62px;justify-content:space-between}
+.wv2-builder header div {min-width:0}
+.wv2-builder small,.wv2-builder footer {font-size:var(--v2-font-size-caption);color:var(--v2-color-muted)}
+.wv2-builder header small {display:block;letter-spacing:.09em;font-weight:700;color:var(--v2-color-primary-dark)}
+.wv2-builder header strong {display:block;font-size:var(--v2-font-size-panel-title)}
+.wv2-builder .builder-tools {flex-wrap:wrap;background:var(--v2-surface-table-header);gap:6px}
+.wv2-builder :is(button,select,.builder-tools label,.builder-row input:not([type=checkbox])) {
+  height:var(--v2-control-height); font:inherit; font-size:var(--v2-font-size-control);
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+  padding:0 8px; border:1px solid var(--v2-border-color);border-radius:var(--v2-radius-sm);
+  color:var(--v2-color-ink); background:var(--v2-surface-content);
+}
+.wv2-builder button {cursor:pointer;flex:none}
+.wv2-builder button:disabled {cursor:default;opacity:.48}
+.wv2-builder button:hover:not(:disabled) {border-color:var(--v2-color-primary)}
+.wv2-builder button.primary {background:var(--v2-color-primary);color:var(--v2-surface-content);border-color:var(--v2-color-primary)}
+.wv2-builder select,.wv2-builder label,.wv2-builder input:not([type=checkbox]) {flex:1; min-width:0}
+.wv2-builder select:first-child {flex:0 1 155px}
+.wv2-builder .builder-tools label {flex-basis:60%}
+.wv2-builder label input {font:inherit;border:none;background:transparent}
+.wv2-builder .builder-scroll {flex:1; overflow:auto;min-height:0}
+.wv2-builder .builder-row {height:var(--v2-wbs-row-height);cursor:grab;gap:6px}
+.wv2-builder .builder-row:hover {background:var(--v2-surface-subtle)}
+.wv2-builder .builder-row[data-active=true] {background:color-mix(in srgb,var(--v2-color-primary) 9%,var(--v2-surface-content))}
+.wv2-builder .builder-row b,.wv2-builder footer b {color:var(--v2-color-primary-dark)}
+.wv2-builder :is(.builder-name,header strong,.builder-row small,.builder-row b) {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.wv2-builder .builder-name {flex:1; min-width:70px}
+.wv2-builder .builder-row button {padding:0 3px;height:var(--v2-action-height);color:var(--v2-color-primary-dark);border-color:transparent;background:transparent}
+.wv2-builder svg {flex:none}
+.wv2-builder .builder-dot {width:7px;height:7px;flex:none;border-radius:50%;background:var(--v2-color-muted);margin:0 6px}
+.wv2-builder .builder-gate {color:var(--v2-color-primary-dark);fill:var(--v2-surface-gate-template)}
+.wv2-builder [data-drop=before] {box-shadow:inset 0 2px var(--v2-color-primary)}
+.wv2-builder [data-drop=after] {box-shadow:inset 0 -2px var(--v2-color-primary)}
+.wv2-builder :is([data-drop=inside],[data-drop=link]) {outline:2px solid var(--v2-color-primary);outline-offset:-2px}
+.wv2-builder [data-drop=link]::after {content:"연결";color:var(--v2-color-primary-dark)}
+.wv2-builder .builder-end,.wv2-builder .builder-scroll p {text-align:center;padding:24px 8px;color:var(--v2-color-muted)}
+.wv2-builder footer {min-height:52px;flex-wrap:wrap;border-top:1px solid var(--v2-border-color)}
+.wv2-builder footer b {margin-left:auto}
+.wv2-builder footer span {margin-right:auto}

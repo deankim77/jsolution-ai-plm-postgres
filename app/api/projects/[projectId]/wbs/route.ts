@@ -1,3 +1,5 @@
+import {readReferences,writeReferences} from "../../../../../lib/wbs-references";
+import type {SourceRef} from "../../../../../lib/wbs-builder";
 import { getLegacyDbCompat } from "../../../../../db/postgres-d1-compat";
 import { ensureProjectDataFoundation, type RuntimeD1 } from "../../../../../db/project-data-foundation";
 import {canManageProject,contextErrorResponse,requireProjectAccess,resolveRequestContext} from "../../../../../db/request-context";
@@ -8,6 +10,7 @@ type DeliverableInput = { id?: string; name: string; type?: string; required?: b
 type WbsInput = {
   id?: string;
   clientKey: string;
+  refs?: SourceRef[];
   wbsCode: string;
   level: number;
   name: string;
@@ -57,7 +60,8 @@ async function readWbs(db:D1,project:any) {
   ]);
   const deliverablesByTask=new Map<string,unknown[]>();
   for(const item of outputs.results as any[]){const list=deliverablesByTask.get(item.taskId)??[];list.push(item);deliverablesByTask.set(item.taskId,list);}
-  return {project,tasks:(tasks.results as any[]).map(task=>({...task,deliverables:deliverablesByTask.get(task.id)??[]})),roles:roles.results,members:members.results};
+  const refs=readReferences(project.templateSnapshot);
+  return {project,tasks:(tasks.results as any[]).map(task=>({...task,refs:refs[task.id]??[],deliverables:deliverablesByTask.get(task.id)??[]})),roles:roles.results,members:members.results};
 }
 
 export async function GET(request:Request,{params}:{params:Promise<{projectId:string}>}) {
@@ -156,6 +160,9 @@ export async function PUT(request:Request,{params}:{params:Promise<{projectId:st
   const autoScheduledCount=autoScheduledKeys.size;
 
   const ids=new Map(tasks.map(task=>[task.clientKey,task.id||crypto.randomUUID()]));
+  let updatedSnapshot:string|null;
+  try{updatedSnapshot=writeReferences(project.templateSnapshot,tasks,ids,hasChild)}
+  catch(error){return Response.json({error:(error as Error).message},{status:400})}
   const parentKeys=tasks.map((task,index)=>{for(let cursor=index-1;cursor>=0;cursor--)if(Number(tasks[cursor].level)<Number(task.level))return tasks[cursor].clientKey;return null;});
   const desiredTaskIds=new Set(ids.values());
   const removedTaskIds=[...existingTaskIds].filter(id=>!desiredTaskIds.has(id));
@@ -192,6 +199,7 @@ export async function PUT(request:Request,{params}:{params:Promise<{projectId:st
       else statements.push(db.prepare("INSERT INTO deliverables (id,project_id,task_id,name,category,required,status,document_kind,created_at,updated_at) VALUES (?,?,?,?,?,?,'planned',?,?,?)").bind(crypto.randomUUID(),projectId,id,output.name.trim(),output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,now));
     }
   });
+  if(updatedSnapshot)statements.push(db.prepare("UPDATE projects SET template_snapshot=? WHERE id=? AND company_id=?").bind(updatedSnapshot,projectId,context.companyId));
   if(preservePlanDates)statements.push(db.prepare("UPDATE projects SET start_date=?,end_date=?,updated_at=? WHERE id=?").bind(input.projectStart,input.projectEnd,now,projectId));
   else statements.push(db.prepare("UPDATE projects SET updated_at=? WHERE id=?").bind(now,projectId));
   statements.push(db.prepare("INSERT INTO audit_logs (id,company_id,actor_user_id,action,entity_type,entity_id,detail,created_at) VALUES (?,?,?,'WBS_UPDATED','PROJECT',?,?,?)").bind(crypto.randomUUID(),project.companyId,context.userId,projectId,JSON.stringify({taskCount:tasks.length,removedTaskCount:removedTaskIds.length,autoScheduledCount,demoSeed}),now));
