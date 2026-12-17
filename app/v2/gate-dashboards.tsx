@@ -5,7 +5,7 @@ import {projectPlanProgress} from "../../lib/project-plan-progress";
 
 import {useState} from "react";
 import {filterPortfolioProjects,portfolioTypeOptions,unassignedProjectType} from "../../lib/portfolio-project-filter";
-import {AlertTriangle,Blocks,CheckCircle2,Circle,ListChecks,CirclePause,CircleX,Clock3,ChevronRight,ClipboardCheck,Cog,Construction,FileStack,GanttChartSquare,LayoutDashboard,MessageSquareText,Pencil,RotateCw,Sparkles,Table2,Truck} from "lucide-react";
+import {AlertTriangle,Blocks,ChevronRight,ClipboardCheck,Cog,Construction,FileStack,GanttChartSquare,LayoutDashboard,MessageSquareText,Pencil,RotateCw,Sparkles,Table2,Truck} from "lucide-react";
 import {useSharedDashboard} from "./dashboard-data-store";
 import {useSharedProjectDashboard} from "./project-dashboard-data-store";
 import {productionStages,productionProgress} from "./production-dashboard-data";
@@ -53,16 +53,29 @@ function GateFlow({gates,onOpen}:{gates:Gate[];onOpen:(taskId:string)=>void}){
   </div>;
 }
 
-export function GatePortfolioDashboard({projects,onOpenProject,onOpenProjectList}:{projects:Project[];onOpenProject:(project:Project)=>void;onOpenProjectList:(preset:PortfolioProjectPreset)=>void}){
+function useGateSelection<T extends {id:string}>(processes:T[],storageKey?:string){
+  const [selected,setSelected]=useState(()=>{
+    try{return storageKey?localStorage.getItem(storageKey):null}catch{return null}
+  });
+  const choose=(id:string)=>{
+    setSelected(id);
+    try{if(storageKey)localStorage.setItem(storageKey,id)}catch{/* Keep the in-memory selection. */}
+  };
+  // Old "all" preferences and filtered-out processes fall back to the first available tab.
+  const active=processes.find(p=>p.id===selected)??processes[0];
+  return {active,choose};
+}
+
+export function GatePortfolioDashboard({projects,userId,onOpenProject,onOpenProjectList}:{userId?:string;projects:Project[];onOpenProject:(project:Project)=>void;onOpenProjectList:(preset:PortfolioProjectPreset)=>void}){
   const dashboard=useSharedDashboard<{projects?:ProjectMetric[];gatePortfolio?:GatePortfolio}>();
-  const metrics=dashboard?.projects??[],[selection,select]=useState(""),[customer,setCustomer]=useState(""),[projectType,setProjectType]=useState("");
+  const metrics=dashboard?.projects??[],[customer,setCustomer]=useState(""),[projectType,setProjectType]=useState("");
   const customerOptions=Array.from(new Set(projects.map(item=>item.customerName||"거래처 미지정"))).sort(),typeOptions=portfolioTypeOptions(projects),visible=filterPortfolioProjects(projects,customer,projectType),metricFor=(id:string)=>metrics.find(item=>item.id===id);
   const active=visible.filter(item=>item.status==="active"),completed=visible.filter(item=>item.status==="completed"),preparing=visible.filter(item=>item.status==="preparing"),delayed=visible.filter(item=>(metricFor(item.id)?.delayedCount||0)>0),healthy=active.filter(item=>(metricFor(item.id)?.delayedCount||0)===0),openIssues=visible.reduce((sum,item)=>sum+(metricFor(item.id)?.openIssues||0),0),issueRiskProjects=[...visible].sort((a,b)=>((metricFor(b.id)?.issueCount||0)+(metricFor(b.id)?.riskCount||0)+(metricFor(b.id)?.collaborationCount||0))-((metricFor(a.id)?.issueCount||0)+(metricFor(a.id)?.riskCount||0)+(metricFor(a.id)?.collaborationCount||0))||(metricFor(b.id)?.openIssues||0)-(metricFor(a.id)?.openIssues||0)).slice(0,10);
   const issueRiskMax=Math.max(1,...issueRiskProjects.flatMap(item=>{const metric=metricFor(item.id);return [metric?.issueCount||0,metric?.riskCount||0,metric?.collaborationCount||0]}));
   const visibleIds=new Set(visible.map(p=>p.id));
   const scopedMetrics=metrics.filter(item=>visibleIds.has(item.id));
   const processes=portfolioProcesses(scopedMetrics);
-  const selected=processes.length===1?processes[0]:processes.find(item=>item.id===selection);
+  const {active:selected,choose:select}=useGateSelection(processes,userId?"v2-portfolio-gate-view:"+userId:undefined);
   const cumulative=selected?.stages??[],visibleGateHealth=cumulative,distribution=selected?.distribution??[],gateCodes=selected?.codes??[];
   const maxGate=Math.max(1,...cumulative.map(item=>item.count)),maxDistribution=Math.max(1,...distribution.map(item=>item.count));
   const approved=scopedMetrics.filter(m=>m.gates?.length&&m.gates.every(g=>g.decision==="PASS")).map(m=>m.id);
@@ -70,21 +83,11 @@ export function GatePortfolioDashboard({projects,onOpenProject,onOpenProjectList
   const matrixStyle={gridTemplateColumns:`minmax(180px,1.45fr) repeat(${gateCodes.length},minmax(118px,1fr)) minmax(110px,.9fr)`,minWidth:290+118*gateCodes.length};
   const gateRows=[...new Set(visible.filter(p=>selected?.current.has(p.id)).map(p=>p.customerName||"거래처 미지정"))];
   const presetBase:PortfolioProjectPreset={...(customer?{partnerIds:Array.from(new Set(visible.map(item=>item.partnerId).filter((id):id is string=>Boolean(id))))}:{}),...(projectType?{projectTypeIds:[projectType===unassignedProjectType?"":projectType]}:{})};
-  return <section className="wv2-portfolio-dashboard"><header><div className="wv2-module-head-main"><small>EXECUTIVE PROJECT PORTFOLIO</small><div className="wv2-module-title-row"><h1>전사 프로젝트 대시보드</h1><p>Gate 승인·현재 단계·고객사별 지연과 이슈를 실제 저장 데이터로 확인합니다.</p></div></div><div className="wv2-dashboard-filters"><label className="wv2-gate-customer-filter"><span>프로젝트 유형</span><select value={projectType} onChange={event=>{select("");setProjectType(event.target.value)}}><option value="">전체 프로젝트 유형</option>{typeOptions.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><label className="wv2-gate-customer-filter"><span>거래처</span><select value={customer} onChange={event=>{select("");setCustomer(event.target.value)}}><option value="">전체 거래처</option>{customerOptions.map(name=><option value={name} key={name}>{name}</option>)}</select></label></div></header>
+  return <section className="wv2-portfolio-dashboard"><header><div className="wv2-module-head-main"><small>EXECUTIVE PROJECT PORTFOLIO</small><div className="wv2-module-title-row"><h1>전사 프로젝트 대시보드</h1><p>Gate 승인·현재 단계·고객사별 지연과 이슈를 실제 저장 데이터로 확인합니다.</p></div></div><div className="wv2-dashboard-filters"><label className="wv2-gate-customer-filter"><span>프로젝트 유형</span><select value={projectType} onChange={event=>{setProjectType(event.target.value)}}><option value="">전체 프로젝트 유형</option>{typeOptions.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><label className="wv2-gate-customer-filter"><span>거래처</span><select value={customer} onChange={event=>{setCustomer(event.target.value)}}><option value="">전체 거래처</option>{customerOptions.map(name=><option value={name} key={name}>{name}</option>)}</select></label></div></header>
     <div className="summary"><button type="button" onClick={()=>onOpenProjectList(presetBase)}><span>전체 프로젝트</span><b>{visible.length}</b><small>진행 {active.length} · 준비 {preparing.length}</small></button><button type="button" className="healthy" onClick={()=>onOpenProjectList({...presetBase,statuses:["active"],attention:"healthy"})}><span>정상 프로젝트</span><b>{healthy.length}</b><small>진행 프로젝트 중 지연 없음</small></button><button type="button" className={delayed.length?"risk":""} onClick={()=>onOpenProjectList({...presetBase,attention:"delayed"})}><span>지연 프로젝트</span><b>{delayed.length}</b><small>즉시 확인 필요</small></button><button type="button" onClick={()=>onOpenProjectList({projectIds:processes.length?approved:completed.map(p=>p.id)})}><span>{processes.length?"Gate 전체 통과":"완료 프로젝트"}</span><b>{processes.length?approved.length:completed.length}</b><small>{processes.length?"적용 Gate 모두 PASS":"프로젝트 완료 기준"}</small></button><button type="button" className={openIssues?"warn":""} onClick={()=>onOpenProjectList({...presetBase,attention:"issues"})}><span>열린 이슈·리스크</span><b>{openIssues}</b><small>{visible.filter(item=>(metricFor(item.id)?.openIssues||0)>0).length}개 프로젝트</small></button></div>
     {processes.length>1&&<nav className="project-process-tabs" aria-label="Gate 프로세스">
-      <button type="button" aria-pressed={!selected} onClick={()=>select("")}>전체 보기</button>
       {processes.map(item=><button key={item.id} type="button" aria-pressed={selected===item} onClick={()=>select(item.id)}>{label(item)} <b>{item.passed}/{item.total}</b></button>)}
     </nav>}
-    {!selected&&processes.length>1&&<section className="portfolio-processes" aria-label="프로세스별 Gate 실적">
-      {processes.map(item=><button type="button" key={item.id} onClick={()=>select(item.id)}>
-        <b>{label(item)}</b><span>프로젝트 {item.current.size}개</span>
-        <strong>통과 {item.passed}/{item.total} · {Math.round(100*item.passed/item.total)}%</strong>
-        <span>정상 {item.current.size-item.delayed} · 지연 {item.delayed}</span>
-        <span>승인 대기 {item.waiting} · 조건부 {item.conditional}</span>
-        <ChevronRight size={18} aria-hidden="true"/>
-      </button>)}
-    </section>}
     {selected&&<div className="wv2-gate-portfolio"><section><header><b>Gate별 누적 통과</b><span>{label(selected)} · PASS 기준</span></header><div className="wv2-gate-bars">{cumulative.map(item=><div key={item.gateCode}><b>{item.gateCode}</b><i><span style={{width:(item.count/maxGate*100)+"%"}}/></i><strong>{item.count}건</strong></div>)}</div></section><section><header><b>현재 Gate 분포</b><span>프로젝트당 1개 단계</span></header><div className="wv2-gate-distribution" style={{gridTemplateColumns:`repeat(${distribution.length},minmax(42px,1fr))`}} aria-label="현재 Gate별 프로젝트 분포">{distribution.map(item=>{const height=item.count?Math.max(4,item.count/maxDistribution*100):0;return <article key={item.gateCode} aria-label={(item.gateCode==="COMPLETE"?"완료":item.gateCode)+" "+item.count+"개 프로젝트"}><strong>{item.count}</strong><i><span style={{height:height+"%"}}/></i><b>{item.gateCode==="COMPLETE"?"완료":item.gateCode}</b></article>})}</div></section></div>
     }
     <div className="charts" style={selected?undefined:{gridTemplateColumns:"minmax(0,1fr)"}}>{selected&&<section className="wv2-gate-operations"><header><b>Gate별 지연 건강도</b><span className="wv2-gate-health-guide" title="건강도는 각 Gate를 실제 PASS한 프로젝트의 지연율 점수를 평균합니다. 지연율 = 지연일수 ÷ 계획기간."><b>건강도 기준 :</b> 지연 없음 100 · 5%미만 90 · 10%미만 80 · 20%미만 60 · 30%미만 40 · 30%이상 20</span></header><div className="wv2-gate-health">{visibleGateHealth.map(item=><div key={item.gateCode} role="button" tabIndex={0} title={`${item.gateCode} 통과 프로젝트 ${item.projectCount}개 보기`} style={{cursor:"pointer"}} onClick={()=>onOpenProjectList({projectIds:item.projectIds})} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onOpenProjectList({projectIds:item.projectIds})}}}><div className="health-score"><b>{item.gateCode}</b><strong>{item.count?item.healthScore+"점":"—"}</strong></div><div className="health-meter"><span style={{width:`${Math.max(0,Math.min(100,item.healthScore))}%`}}/></div><small>통과 {item.projectCount}개 · 정상 {item.normalCount} · 지연 {item.delayedCount}</small></div>)}</div></section>}<section className="wv2-issue-risk-chart-section"><header><b>프로젝트 이슈·리스크·협조 현황</b><span>Worst TOP 10 · 열린 항목 합계 순</span></header><div className="wv2-issue-risk-histogram" role="img" aria-label="프로젝트별 이슈 리스크 협조 건수 Worst Top 10">{issueRiskProjects.map(project=>{const metric=metricFor(project.id),issueCount=metric?.issueCount||0,riskCount=metric?.riskCount||0,collaborationCount=metric?.collaborationCount||0,totalCount=issueCount+riskCount+collaborationCount;const bars=[{key:"issue",label:"이슈",value:issueCount},{key:"risk",label:"리스크",value:riskCount},{key:"collaboration",label:"협조",value:collaborationCount}];return <button type="button" className="wv2-issue-risk-histogram-item" data-total={totalCount} key={project.id} onClick={()=>onOpenProject(project)} title={`${project.name} · 총 ${totalCount} · 이슈 ${issueCount} · 리스크 ${riskCount} · 협조 ${collaborationCount}`}><div className="wv2-issue-risk-bar-group">{bars.map(bar=><div className={`wv2-issue-risk-bar ${bar.key}`} key={bar.key}><strong>{bar.value}</strong><i><span style={{height:bar.value?`${Math.max(7,bar.value/issueRiskMax*100)}%`:"0%"}}/></i><small>{bar.label}</small></div>)}</div><b>{project.name}</b></button>})}</div></section></div>
@@ -95,14 +98,8 @@ export function GatePortfolioDashboard({projects,onOpenProject,onOpenProjectList
 type Process=ReturnType<typeof gateProcesses<Gate>>[number];
 
 function GateProcessPanel({processes,storageKey,onOpen}:{processes:Process[];storageKey?:string;onOpen:(id:string)=>void}){
-  const [selected,setSelected]=useState(()=>{
-    try{return storageKey?localStorage.getItem(storageKey):null}catch{return null}
-  });
-  const choose=(id:string)=>{
-    setSelected(id);
-    try{if(storageKey)localStorage.setItem(storageKey,id)}catch{/* Keep the in-memory selection. */}
-  };
-  const active=processes.length===1?processes[0]:processes.find(p=>p.id===selected);
+  const {active,choose}=useGateSelection(processes,storageKey);
+  if(!active)return null;
   const label=(p:Process)=>p.name+(p.version&&processes.some(other=>other.id!==p.id&&other.name===p.name)?" "+p.version:"");
   const summary=(p:Process)=>"통과 "+p.passed+"/"+p.items.length+
     (p.total&&p.total>p.items.length?" · 전체 "+p.total+"단계 중 "+p.items.length+"단계 적용":"")+
@@ -110,28 +107,12 @@ function GateProcessPanel({processes,storageKey,onOpen}:{processes:Process[];sto
   const status=(p:Process)=>p.current?"현재 "+gateCode(p.current)+" · "+(p.current.plannedDate||"검토일 미정"):p.conditional?"검토 종료":"전체 통과";
   return <section className="wv2-project-gate-panel project-process">
     {processes.length>1&&<div className="project-process-tabs" role="group" aria-label="Gate 프로세스 선택">
-      <button type="button" aria-pressed={!active} onClick={()=>choose("all")}>전체 보기</button>
       {processes.map(p=><button type="button" key={p.id} aria-pressed={active?.id===p.id} onClick={()=>choose(p.id)}>
         {label(p)} <b>{p.passed}/{p.items.length}</b>
       </button>)}
     </div>}
-    {active?<><header><div><b>{label(active)} 진행 현황</b><span>{summary(active)}</span></div><em>{status(active)}</em></header>
+    <header><div><b>{label(active)} 진행 현황</b><span>{summary(active)}</span></div><em>{status(active)}</em></header>
       <GateFlow key={active.id} gates={active.items} onOpen={onOpen}/>
-    </>:processes.map(p=><div className="gate-overview-row" key={p.id}>
-      <div className="gate-overview-label"><b>{label(p)}</b><span>{summary(p)}</span><span>{status(p)}</span></div>
-      <div className="gate-overview-steps" role="group" aria-label={label(p)}>
-        {p.items.map(g=>{
-          const current=g.taskId===p.current?.taskId;
-          const state=decisionClass(g.decision||g.status);
-          const title=gateTitle(g)+" · "+decisionLabel(g.decision||g.status)+" · "+(g.plannedDate||"검토일 미정");
-          const Icon=state==="passed"?CheckCircle2:state==="conditional"?ListChecks:state==="rejected"?CircleX:state==="deferred"?CirclePause:state==="review"||current?Clock3:Circle;
-          return <button type="button" key={g.taskId} className={state} aria-current={current?"step":undefined}
-            title={title} aria-label={title} onClick={()=>onOpen(g.taskId)}>
-            <Icon size={18} aria-hidden="true"/>{gateCode(g)}
-          </button>;
-        })}
-      </div>
-    </div>)}
   </section>;
 }
 
