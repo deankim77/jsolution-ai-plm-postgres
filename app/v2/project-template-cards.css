@@ -1,0 +1,27 @@
+/* Keep the three-card desktop layout and adapt to the available workspace. */
+.wv2-project-workspace .wv2-template-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc((100% - 24px) / 3))), 1fr));
+}
+
+.wv2-project-workspace .wv2-template-list > article {
+  container-type: inline-size;
+}
+
+.wv2-template-list > article > dl {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
+  column-gap: 8px;
+}
+
+.wv2-template-list > article dd {
+  overflow-wrap: anywhere;
+}
+
+.wv2-template-list > article > footer {
+  flex-wrap: wrap;
+}
+
+@container (max-width: 319px) {
+  .wv2-template-list > article > dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

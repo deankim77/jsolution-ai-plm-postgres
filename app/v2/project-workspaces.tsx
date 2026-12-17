@@ -8,6 +8,7 @@ import {useAiContextSelection} from "./ai-context-selection";
 import {useSharedDashboard} from "./dashboard-data-store";
 import {TemplateOutputEditor,type TemplateDeliverableOutput} from "./template-output-editor";
 import "./template-output-editor.css";
+import "./project-template-cards.css";
 import {V2ColumnMultiFilter,V2ColumnDateFilter} from "./v2-column-filter";
 import {V2ListTable,V2ListSelectAll,V2ListProgress,type V2ListColumn} from "./v2-list-table";
 

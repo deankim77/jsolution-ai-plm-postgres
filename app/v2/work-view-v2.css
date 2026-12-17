@@ -766,31 +766,18 @@
 .wv2-form-error,
 .wv2-template-notice { margin: 12px 0 0; border-radius: 6px; background: #fff1ee; color: #a54131; padding: 10px 12px; font-size: var(--v2-font-size-caption); }
 .wv2-template-notice { margin-bottom: 12px; background: #edf8f7; color: var(--teal-dark); }
-.wv2-template-list {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(320px, calc((100% - 24px) / 3))), 1fr));
-}
-.wv2-template-list > article { container-type: inline-size; border: 1px solid var(--line); border-radius: 8px; background: white; padding: 16px; }
+.wv2-template-list { display: grid; grid-template-columns: repeat(3, minmax(240px, 1fr)); gap: 12px; }
+.wv2-template-list > article { border: 1px solid var(--line); border-radius: 8px; background: white; padding: 16px; }
 .wv2-template-list > article > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .wv2-template-list header span { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .wv2-template-list header small { color: var(--teal-dark); font-size: var(--v2-font-size-caption); font-weight: 800; }
 .wv2-template-list header b { font-size: var(--v2-font-size-card-title); }
 .wv2-template-list > article > p { min-height: 32px; color: var(--muted); font-size: var(--v2-font-size-body); line-height: 1.5; }
-.wv2-template-list dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
-  column-gap: 8px;
-  margin: 14px 0;
-  border-top: 1px solid var(--line);
-}
-@container (max-width: 319px) {
-  .wv2-template-list dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.wv2-template-list dl { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0; border-top: 1px solid var(--line); }
 .wv2-template-list dl div { padding: 9px 0 0; }
 .wv2-template-list dt { color: var(--muted); font-size: var(--v2-font-size-caption); }
-.wv2-template-list dd { overflow-wrap: anywhere; margin: 3px 0 0; font-size: var(--v2-font-size-body); font-weight: 700; }
-.wv2-template-list footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.wv2-template-list dd { margin: 3px 0 0; font-size: var(--v2-font-size-body); font-weight: 700; }
+.wv2-template-list footer { display: flex; justify-content: flex-end; gap: 6px; }
 .wv2-project-empty {
   grid-row: 1 / -1;
   min-height: 260px;
