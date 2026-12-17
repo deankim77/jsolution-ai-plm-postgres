@@ -1,0 +1,145 @@
+/* One surface and a shared action row for all system settings tabs. */
+.wv2 .wv2-system-suite > .settings-tab-panel {
+  margin: 0;
+  padding: 0 16px 14px;
+  gap: 12px;
+  border: 1px solid var(--v2-border-color);
+  border-radius: var(--v2-radius-md);
+  background: var(--v2-surface-content);
+  color: var(--v2-color-ink);
+  font: var(--v2-font-weight-regular) var(--v2-font-size-body)/var(--v2-line-height-body) var(--v2-font-family);
+}
+.wv2-system-suite .settings-tab-panel > .settings-tab-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 0;
+  min-height: calc(var(--v2-control-height) + 21px);
+  border-bottom: 1px solid var(--v2-border-color);
+}
+.settings-tab-panel > .settings-tab-header > svg {
+  flex: none;
+  color: var(--v2-color-primary-dark);
+}
+.settings-tab-panel header .wv2-settings-heading {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.settings-tab-panel header .wv2-settings-heading > :is(h2,h3,small,p) {
+  margin: 0;
+  font-family: var(--v2-font-family);
+  line-height: var(--v2-line-height-body);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.settings-tab-panel header .wv2-settings-heading > :is(h2,h3) {
+  font-weight: var(--v2-font-weight-bold);
+  color: var(--v2-color-ink);
+  font-size: var(--v2-font-size-section-title);
+}
+.settings-tab-panel header .wv2-settings-heading > h3 {font-size: var(--v2-font-size-card-title)}
+.settings-tab-panel header .wv2-settings-heading > small {
+  color: var(--v2-color-primary-dark);
+  font-size: var(--v2-font-size-caption);
+  font-weight: var(--v2-font-weight-bold);
+}
+.settings-tab-panel header .wv2-settings-heading > p {
+  color: var(--v2-color-muted);
+  font-size: var(--v2-font-size-caption);
+  font-weight: var(--v2-font-weight-regular);
+}
+.settings-tab-panel :is(button,input,select,textarea,code) {font-family: var(--v2-font-family)}
+.wv2-system-suite .settings-tab-panel :is(.settings-tab-header,.cch-detail-head,.pbs-card > header,.wv2-holidays > header) > button,
+.wv2-system-suite .settings-tab-panel .pbs-number-form button.save {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--v2-control-height);
+  padding: 0 12px;
+  white-space: nowrap;
+  border: 1px solid var(--v2-border-color);
+  border-radius: var(--v2-radius-sm);
+  background: var(--v2-surface-content);
+  color: var(--v2-color-ink);
+  font-size: var(--v2-font-size-control);
+  font-weight: var(--v2-font-weight-bold);
+  cursor: pointer;
+}
+.wv2-system-suite .settings-tab-panel :is(.settings-tab-header,.cch-detail-head,.pbs-card > header) > button.primary,
+.wv2-system-suite .settings-tab-panel .pbs-number-form button.primary.save {
+  background: var(--v2-color-primary);
+  border-color: var(--v2-color-primary);
+  color: var(--v2-surface-content);
+}
+.settings-tab-panel .settings-tab-header > button:disabled {opacity: .55; cursor: not-allowed}
+.settings-tab-panel .settings-tab-header > button.primary:hover:enabled {background: var(--v2-color-primary-dark)}
+.wv2-system-suite .settings-tab-panel > :is(.form,.wv2-audit-table,.wv2-master-filter) {margin: 0; padding: 0}
+.wv2-system-suite .settings-tab-panel > :is(.form,.wv2-calendar-body) {padding: 2px; gap: 12px}
+.wv2-system-suite .settings-tab-panel :is(.form,.wv2-calendar-body,.pbs-number-form) label {
+  font-size: var(--v2-font-size-body);
+  font-weight: var(--v2-font-weight-medium);
+  color: var(--v2-color-ink);
+}
+.wv2-system-suite .settings-tab-panel :is(.form,.wv2-calendar-body,.pbs-number-form) :is(input:not([type="checkbox"]),select) {
+  height: var(--v2-control-height);
+  font-size: var(--v2-font-size-control);
+  font-weight: var(--v2-font-weight-regular);
+  border: 1px solid var(--v2-border-color);
+  border-radius: var(--v2-radius-sm);
+}
+.settings-tab-panel input[type="checkbox"] {accent-color: var(--v2-color-primary)}
+.settings-tab-panel .wv2-workweek :is(em,button.active) {
+  background: var(--v2-surface-subtle);
+  color: var(--v2-color-primary-dark);
+  border-color: var(--v2-color-primary);
+}
+.wv2-system-suite .settings-tab-panel :is(.pbs-card,.cch-detail) > header {
+  align-items: center;
+  padding-bottom: 10px;
+}
+.wv2-system-suite .settings-tab-panel .cch-detail-head {padding-top: 10px}
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-filter,.toolbar,.cch-filter) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(100px,150px) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--v2-font-size-caption);
+}
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-filter,.toolbar,.cch-filter) > :is(label,select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--v2-control-height);
+  border-radius: var(--v2-radius-sm);
+  border: 1px solid var(--v2-border-color);
+}
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-filter,.toolbar,.cch-filter) :is(input,select) {
+  min-width: 0;
+  font-size: var(--v2-font-size-control);
+}
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-table,.table,.wv2-audit-table,.cch-table,.pbs-table,.wv2-holiday-table) > header {
+  background: var(--v2-surface-table-header);
+  color: var(--v2-color-muted);
+  font-size: var(--v2-font-size-table-header);
+  font-weight: var(--v2-font-weight-bold);
+  padding-block: 8px;
+}
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-table,.table,.wv2-audit-table,.cch-table,.pbs-table,.wv2-holiday-table) > article {
+  font-size: var(--v2-font-size-body);
+  min-height: var(--v2-wbs-row-height);
+  padding-block: 8px;
+}
+.wv2-system-suite .settings-tab-panel article > div > button {
+  font-size: var(--v2-font-size-control);
+  font-weight: var(--v2-font-weight-medium);
+  height: var(--v2-action-height);
+  border-radius: var(--v2-radius-sm);
+}
