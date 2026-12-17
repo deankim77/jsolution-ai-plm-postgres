@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {existsSync} from "node:fs";
 import {mkdtemp,writeFile,readFile,rm} from "node:fs/promises";
 import {join} from "node:path";
@@ -34,9 +35,58 @@ function twoPages(data,doc){
  if(!bytes.startsWith("%PDF-")||bytes.match(/\/Type\s*\/Page\b/g)?.length!==2)throw Error(doc.number+" PDF 2쪽 확인 실패");
  return data;
 }
+// Pinned to the original demo schedule. Keep custom schedules date-correct.
+const bundled={
+ "DT-01": [
+  "2026-09-24",
+  "83d4e7736502b0cd13338c69a2b37406c986d96ce61e5983fc885405c2d6e5eb"
+ ],
+ "DT-02": [
+  "2026-10-22",
+  "6350f57eaac3bfde208dc0da88904cfcde99086af2b831c253dc3ef328777857"
+ ],
+ "DT-03": [
+  "2026-11-11",
+  "dd08b66a24e9052b6e1396bcdc62365469bd09eea2f8043b92e3dc969327db80"
+ ],
+ "DT-04": [
+  "2026-11-19",
+  "67094d63217c641ae24eb20539436467e951d24f295ba2be3a264a58419eedf2"
+ ],
+ "DT-05": [
+  "2026-12-03",
+  "458f2cc1809b9cf706f895df69d6b107546f5de7e5fa716c3b877d5aabdf7df7"
+ ],
+ "DT-06": [
+  "2026-12-09",
+  "d52133b008f3dc7d87b2dd97de14d6e721e681d64412db85e8aa6d94d056c514"
+ ],
+ "DT-07": [
+  "2026-10-23",
+  "644e0b29679abeb4a66918c5335e14cb2f2fb92edf5f82aba509060099eb95ed"
+ ],
+ "DT-08": [
+  "2026-11-13",
+  "c87d0e4f635fa6aa5aeef03bb835e6beda03a0e2d63c73daef68d400643e2187"
+ ],
+ "DT-09": [
+  "2026-11-02",
+  "a5227be4a55a947ef6f8a3e35ec48eef00ca58024dcc7380d5ce2ce68c5013a1"
+ ],
+ "DT-10": [
+  "2026-12-08",
+  "f374b09227238f72ad5ad77f53de927038f2a9a3dcc5fa48fd80b374228aac74"
+ ]
+};
 export async function renderPdf(doc,date){
  if(process.env.DUOTITE_PDF_DIR){
   return twoPages(await readFile(join(process.env.DUOTITE_PDF_DIR,doc.number+"_"+doc.title+".pdf")),doc);
+ }
+ const entry=bundled[doc.number];
+ if(entry && entry[0]===date){
+  const data=await readFile(new URL("./duotite-pdfs/"+doc.number+".pdf",import.meta.url));
+  if(createHash("sha256").update(data).digest("hex")!==entry[1])throw Error(doc.number+" 시연 PDF 파일이 손상되었습니다.");
+  return twoPages(data,doc);
  }
  const browser=[process.env.DUOTITE_BROWSER,...["ProgramFiles","ProgramFiles(x86)","LOCALAPPDATA"].flatMap(k=>
    ["Microsoft/Edge/Application/msedge.exe","Google/Chrome/Application/chrome.exe"].map(f=>process.env[k]&&join(process.env[k],f))),"/usr/bin/chromium"].find(f=>f&&existsSync(f));
