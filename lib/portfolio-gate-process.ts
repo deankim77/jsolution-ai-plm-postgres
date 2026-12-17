@@ -3,7 +3,8 @@ import type {GateOrigin} from "./project-gate-process";
 type Gate={origin?:GateOrigin;gateCode:string;decision?:string|null;status?:string;delayRate?:number;healthScore?:number};
 type Metric={id:string;gates?:Gate[];delayedCount?:number};
 const code=(gate:Gate)=>gate.origin?.code||gate.gateCode;
-const pending=(gate:Gate)=>gate.decision!=="PASS"&&gate.decision!=="CONDITIONAL_PASS";
+// Count each project once at its first Gate without a full PASS, including conditional approvals.
+const pending=(gate:Gate)=>gate.decision!=="PASS";
 const order=(gate:Gate)=>gate.origin?.order??Infinity;
 const compare=(a:Gate,b:Gate)=>order(a)-order(b)||code(a).localeCompare(code(b),"en",{numeric:true});
 
@@ -12,7 +13,7 @@ export function currentApproval<T extends Gate>(gates:T[]){
 }
 export function currentStage(gates:Gate[]){
   const next=currentApproval(gates);
-  return next?code(next):!gates.length?"":gates.some(g=>g.decision==="CONDITIONAL_PASS")?"조건부":"COMPLETE";
+  return next?code(next):gates.length?"COMPLETE":"";
 }
 
 export function portfolioProcesses(metrics:Metric[]){
@@ -42,7 +43,6 @@ export function portfolioProcesses(metrics:Metric[]){
       return {gateCode,count,projectCount:count,projectIds:[...passed.keys()],normalCount:count-delayedCount,delayedCount,
         healthScore:count?Math.round(values.reduce((n,g)=>n+Number(g.healthScore??100),0)/count):0};
     });
-    if([...current.values()].includes("조건부"))codes.push("조건부");
     const distribution=[...codes,"COMPLETE"].map(gateCode=>({gateCode,count:[...current.values()].filter(c=>c===gateCode).length}));
     return {id,name,version,current,codes,stages,distribution,total:all.length,passed:all.filter(g=>g.decision==="PASS").length,
       conditional:all.filter(g=>g.decision==="CONDITIONAL_PASS").length,
