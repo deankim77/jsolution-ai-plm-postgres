@@ -43,3 +43,12 @@ test("그룹 검토는 분류와 이름이 모두 같은 기존 행에만 적용
   assert.deepEqual(reviewedRows({pending}).map(d=>d.id),[2]);
   assert.throws(()=>reviewedRows({pending:pending.slice(0,2),pendingGroups}),/그룹/);
 });
+
+import {approximate,additions} from "../scripts/deliverable-approximate.mjs";
+test("전체 이관은 유사한 표준을 우선하고 무관한 자료는 참고자료로 보존한다",()=>{
+  assert.equal(approximate("목표 원가 검토서"),"P01_COST_REVIEW");
+  assert.equal(approximate("초기 양산품 전수 검사 결과서"),"P05_VALIDATION");
+  assert.equal(approximate("Gate 승인 요청서"),"P01_REFERENCE");
+  assert.equal(approximate(""),"P01_REFERENCE");
+  assert.equal(additions.size,3);
+});

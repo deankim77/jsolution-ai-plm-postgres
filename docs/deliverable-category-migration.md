@@ -26,3 +26,15 @@ node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --apply --roll
 ## 반복되는 미확정 항목 검토
 
 새 미리보기 파일의 pendingGroups는 원래 분류와 산출물명이 같은 항목을 건수순으로 묶는다. 같은 이름이라도 프로젝트마다 의미가 다를 수 있으므로 pending에서 프로젝트별 내역을 확인한다. 묶음 전체에 동일한 표준을 적용하려면 pendingGroups의 to에 표준 코드를 적는다. 개별 pending의 to에 값이 있으면 그 값이 우선한다. 개별 to가 비어 있으면 그룹 값을 따르므로 일부만 적용하려면 그룹 값을 비우고 개별 행만 작성한다. 이후 위의 --review 명령으로 검토한다. 분류에 맞는 표준이 없으면 양쪽 모두 비워 둔다.
+
+## 미확정 항목까지 전체 이관
+
+기존 규칙을 먼저 적용한 뒤 남은 항목은 산출물명에 따라 유사한 표준으로 연결하고, 적절한 표준이 없으면 기타 참고자료로 분류한다. 이 옵션은 대상 회사의 미지정 항목과 사용자 정의 분류도 포함한다. 분류만 변경하며 문서명과 승인 상태는 유지한다.
+
+~~~powershell
+node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --complete
+node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --complete --apply
+node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --complete
+~~~
+
+첫 미리보기에서 changes는 전체 변경 건수이며 approximate와 reference는 그 안에 포함된다. 변경 목록의 match로 두 유형을 식별할 수 있다. 필요하면 회사 표준에 개발 타당성 검토서, 원가 검토서, 기타 참고자료를 추가한다. 저장 전 활성 표준에 연결되지 않은 항목이 남아 있으면 트랜잭션을 취소한다. 마지막 미리보기에서 changes와 pending이 모두 0인지 확인한다. 백업으로 복구하면 산출물별 원래 분류가 복원된다. 추가한 회사 표준은 이후 다른 문서에서도 사용할 수 있어 유지한다.
