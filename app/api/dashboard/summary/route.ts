@@ -1,3 +1,5 @@
+import {portfolioOrigins} from "../../../../db/wbs-reference-repository";
+import {currentStage} from "../../../../lib/portfolio-gate-process";
 import { getLegacyDbCompat } from "../../../../db/postgres-d1-compat";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {getChatGPTUser} from "../../../chatgpt-auth";
@@ -48,16 +50,16 @@ export async function GET(request:Request){
       LEFT JOIN deliverable_stats ds ON ds.project_id=p.id
       LEFT JOIN issue_stats ix ON ix.project_id=p.id
       WHERE p.company_id=?`).bind(context.companyId).all<any>(),
-    db.prepare(`SELECT p.id AS projectId,REPLACE(w.wbs_code,'-REVIEW','') AS gateCode,w.status,
+    db.prepare(`SELECT p.id AS projectId,w.id AS taskId,w.name,REPLACE(w.wbs_code,'-REVIEW','') AS gateCode,w.status,
         (SELECT d.decision FROM project_gate_decisions d WHERE d.project_id=p.id AND d.gate_task_id=w.id ORDER BY d.decided_at DESC,d.id DESC LIMIT 1) AS decision
       FROM projects p JOIN wbs_tasks w ON w.project_id=p.id
       WHERE p.company_id=? AND w.task_type='gate'
       ORDER BY p.id,w.sort_order`).bind(context.companyId).all<any>(),
   ]);
+  const origins=await portfolioOrigins(context.companyId,[...new Set<string>(gateResult.results.map(row=>row.projectId))]);
   const gatesByProject=new Map<string,any[]>();
-  for(const gate of gateResult.results){const list=gatesByProject.get(gate.projectId)||[];list.push({gateCode:gate.gateCode,decision:gate.decision||null,status:gate.status});gatesByProject.set(gate.projectId,list)}
-  const gateCodes=["G1","G2","G3","G4","G5","G6"];
-  const rows=projectResult.results.map(raw=>{const gates=gatesByProject.get(raw.id)||[];const currentGate=gateCodes.find(code=>gates.find(item=>item.gateCode===code)?.decision!=="PASS")||"COMPLETE";return {...raw,progress:Number(raw.progress)||0,taskCount:Number(raw.taskCount)||0,completedCount:Number(raw.completedCount)||0,reviewCount:Number(raw.reviewCount)||0,delayedCount:Number(raw.delayedCount)||0,missingDeliverables:Number(raw.missingDeliverables)||0,openIssues:Number(raw.openIssues)||0,issueCount:Number(raw.issueCount)||0,riskCount:Number(raw.riskCount)||0,collaborationCount:Number(raw.collaborationCount)||0,gateSummary:{currentGate,passedCount:gates.filter(item=>item.decision==="PASS").length},gates}});
+  for(const gate of gateResult.results){const list=gatesByProject.get(gate.projectId)||[];list.push({origin:origins.get(gate.projectId)?.(gate),gateCode:gate.gateCode,decision:gate.decision||null,status:gate.status});gatesByProject.set(gate.projectId,list)}
+  const rows=projectResult.results.map(raw=>{const gates=gatesByProject.get(raw.id)||[];const currentGate=currentStage(gates);return {...raw,progress:Number(raw.progress)||0,taskCount:Number(raw.taskCount)||0,completedCount:Number(raw.completedCount)||0,reviewCount:Number(raw.reviewCount)||0,delayedCount:Number(raw.delayedCount)||0,missingDeliverables:Number(raw.missingDeliverables)||0,openIssues:Number(raw.openIssues)||0,issueCount:Number(raw.issueCount)||0,riskCount:Number(raw.riskCount)||0,collaborationCount:Number(raw.collaborationCount)||0,gateSummary:{currentGate,passedCount:gates.filter(item=>item.decision==="PASS").length},gates}});
   const summary={total:rows.length,active:rows.filter(item=>item.status==="active").length,preparing:rows.filter(item=>item.status==="preparing").length,review:rows.reduce((sum,item)=>sum+item.reviewCount,0),delayed:rows.reduce((sum,item)=>sum+item.delayedCount,0),missingDeliverables:rows.reduce((sum,item)=>sum+item.missingDeliverables,0),openIssues:rows.reduce((sum,item)=>sum+item.openIssues,0),issues:rows.reduce((sum,item)=>sum+item.issueCount,0),risks:rows.reduce((sum,item)=>sum+item.riskCount,0),collaborations:rows.reduce((sum,item)=>sum+item.collaborationCount,0)};
   return Response.json({summary,projects:rows,summaryOnly:true});
 }

@@ -1,0 +1,19 @@
+.wv2-portfolio-dashboard .project-process-tabs {
+  display:flex;gap:6px;overflow-x:auto;margin:14px 0 10px;
+}
+.portfolio-processes {
+  border:1px solid var(--v2-border-color);border-radius:var(--v2-radius-sm);
+  background:var(--v2-surface-content);overflow:auto;margin-bottom:12px;
+}
+.portfolio-processes button {
+  display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(4,minmax(max-content,1fr)) 18px;
+  gap:14px;align-items:center;width:100%;min-width:max-content;padding:14px;
+  border:0;background:var(--v2-surface-content);color:var(--v2-color-ink);
+  text-align:left;font:inherit;font-size:var(--v2-font-size-body);cursor:pointer;
+}
+.portfolio-processes button + button {border-top:1px solid var(--v2-border-color)}
+.portfolio-processes strong {color:var(--v2-color-primary-dark)}
+.portfolio-processes button:hover {background:color-mix(in srgb,var(--v2-color-primary) 6%,var(--v2-surface-content))}
+.wv2-portfolio-dashboard .wv2-gate-distribution {overflow-x:auto}
+.wv2-portfolio-dashboard .wv2-gate-bars>div {grid-template-columns:minmax(48px,max-content) minmax(70px,1fr) 50px}
+.wv2-portfolio-dashboard .wv2-gate-health {grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
