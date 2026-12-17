@@ -38,3 +38,21 @@ node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --complete
 ~~~
 
 첫 미리보기에서 changes는 전체 변경 건수이며 approximate와 reference는 그 안에 포함된다. 변경 목록의 match로 두 유형을 식별할 수 있다. 필요하면 회사 표준에 개발 타당성 검토서, 원가 검토서, 기타 참고자료를 추가한다. 저장 전 활성 표준에 연결되지 않은 항목이 남아 있으면 트랜잭션을 취소한다. 마지막 미리보기에서 changes와 pending이 모두 0인지 확인한다. 백업으로 복구하면 산출물별 원래 분류가 복원된다. 추가한 회사 표준은 이후 다른 문서에서도 사용할 수 있어 유지한다.
+
+## 기존 공통코드 정리
+
+company-jsolution에서 전체 이관 후 프로젝트 문서 한 건과 기존 공통코드 26개가 남았을 때 실행한다. 첫 명령은 읽기 전용이다. 프로젝트와 문서명, 기존 분류와 대상 표준을 확인한 뒤 작업이 적은 시간에 적용한다. 적용 시 관련 테이블 쓰기가 잠시 차단된다.
+
+~~~powershell
+node scripts/retire-deliverable-categories.mjs dean@jsolution.io
+node scripts/retire-deliverable-categories.mjs dean@jsolution.io --apply
+~~~
+
+워크플로우로 연결된 원본 산출물의 활성 표준을 우선하며 연결이 없으면 문서명과 분류를 이용한다. 과거 버전과 스냅샷은 그대로 둔다. 적용 전 사용자 홈에 백업을 저장하고 기존 참조가 없어졌는지 삭제 전에 검사한다. 적용 완료 시 출력된 백업 파일로만 복구한다. 아래 파일명은 실제 경로로 바꾼다.
+
+~~~powershell
+node scripts/retire-deliverable-categories.mjs dean@jsolution.io --restore backup.json
+node scripts/retire-deliverable-categories.mjs dean@jsolution.io --apply --restore backup.json
+~~~
+
+정리 이전의 전체 이관까지 되돌리는 경우 이 정리 작업부터 역순으로 복구한다.

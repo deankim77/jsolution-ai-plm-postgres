@@ -101,3 +101,46 @@ export function standardResolver(standards: Standard[]) {
     return match && codes.has(match[1]) ? match[1] : undefined;
   };
 }
+
+// Frozen aliases for reading old template versions after the master rows are removed.
+export const legacyCategories = [
+  ["PLAN_DEV", "기획 > 개발계획", "P01_EXEC_PLAN"],
+  ["PLAN_SCHEDULE", "기획 > 일정", "P01_EXEC_PLAN"],
+  ["PLAN_ORG", "기획 > 조직", "P01_TFT_ORG"],
+  ["PLAN_MEETING", "기획 > 회의", "P01_MEETING"],
+  ["DEV_REQUIREMENT", "개발 > 요구사항", "P01_REQUIRE_ANALYSIS"],
+  ["DEV_SPEC", "개발 > 사양", "P02_SPEC"],
+  ["DEV_RESULT", "개발 > 개발결과", "P03_DEV_RESULT"],
+  ["DESIGN_DRAWING", "설계 > 도면", "P02_DRAWING"],
+  ["DESIGN_BOM", "설계 > BOM", "P02_BOM"],
+  ["DESIGN_CHANGE", "설계 > 설계변경", "P02_CHANGE_DOC"],
+  ["PURCHASE_QUOTE", "구매 > 견적", "P04_QUOTE"],
+  ["PURCHASE_VENDOR", "구매 > 업체평가", "P04_VENDOR_EVAL"],
+  ["PURCHASE_ORDER", "구매 > 발주", "P04_PO"],
+  ["QUALITY_FMEA", "품질 > FMEA", "P05_FMEA"],
+  ["QUALITY_INSPECTION", "품질 > 검사기준", "P05_INSPECTION"],
+  ["QUALITY_TEST", "품질 > 시험결과", "P03_TEST_RESULT"],
+  ["QUALITY_ISIR", "품질 > ISIR", "P05_ISIR"],
+  ["PRODUCTION_PROCESS", "생산 > 공정계획", "P06_PROCESS_PLAN"],
+  ["PRODUCTION_STANDARD", "생산 > 작업표준", "P06_WORK_STANDARD"],
+  ["PRODUCTION_TRANSFER", "생산 > 양산이관", "P07_TRANSFER"],
+  ["APPROVAL_GATE", "승인 > Gate", "P08_GATE_CHECK"],
+  ["APPROVAL_SIGN", "승인 > 승인서", "P08_SIGNOFF"],
+  ["APPROVAL_FINAL", "승인 > 완료보고", "P01_FINAL_REPORT"],
+  ["COMMON_CONTRACT", "공통 > 계약", "P04_CONTRACT"],
+  ["COMMON_REFERENCE", "공통 > 참고자료", "P01_REFERENCE"],
+  ["COMMON_ETC", "공통 > 기타", "P01_REFERENCE"],
+] as const;
+
+export function projectCategoryResolver(standards: Standard[]) {
+  const resolve = standardResolver(standards);
+  const active = new Set(standards.map(s => s.code));
+  return (value: string | null | undefined, name: string) => {
+    const old = value?.trim();
+    const entry = legacyCategories.find(([code,label]) => old === code || old === label);
+    if (!entry || !active.has("P01_REFERENCE") || active.has(old || "")) return resolve(value,name);
+    const [code,,fallback] = entry;
+    if (code === "PLAN_DEV" && name?.trim() === "개발 타당성 검토서" && active.has("P01_FEASIBILITY")) return "P01_FEASIBILITY";
+    return resolve(code,name) || (active.has(fallback) ? fallback : "P01_REFERENCE");
+  };
+}
