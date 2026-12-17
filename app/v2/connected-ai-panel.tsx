@@ -1,4 +1,5 @@
 "use client";
+import "./panel-subtabs.css";
 
 import {useEffect,useMemo,useRef,useState} from "react";
 /* eslint-disable react-hooks/exhaustive-deps */
@@ -76,7 +77,7 @@ export function ConnectedAiPanel({task,project,draftRequest}:{task?:Task;project
   useEffect(()=>{if(!draftRequest||handledDraft.current===draftRequest.key)return;if(draftRequest.autoSend&&sendingLock.current)return;handledDraft.current=draftRequest.key;const items=draftRequest.contextItems?.length?draftRequest.contextItems:initial;setMode("chat");setConversationId("");setMessages([]);setContextItems(items);setMessage(draftRequest.prompt?.trim()||"");setNotice(items.length?`${items.length}개 업무 자료를 AI 문맥에 추가했습니다. 질문을 입력해 주세요.`:"");if(draftRequest.autoSend&&draftRequest.prompt)void sendChat(draftRequest.prompt,{items,reset:true,source:draftRequest.source})},[draftRequest?.key,sending]);
 
   return <div className={`wv2-ai wv2-connected-ai wv2-ai-panel-modern ${connected?"connected":"disconnected"}`}>
-    <nav className="wv2-ai-mode-tabs" aria-label="AI 대화 보기"><button className={mode==="chat"?"active":""} onClick={()=>setMode("chat")}>AI 대화</button><button className={mode==="recent"?"active":""} onClick={()=>setMode("recent")}>최근 AI대화</button></nav>
+    <nav className="wv2-ai-mode-tabs wv2-panel-subtabs" aria-label="AI 대화 보기"><button className={mode==="chat"?"active":""} onClick={()=>setMode("chat")}>AI 대화</button><button className={mode==="recent"?"active":""} onClick={()=>setMode("recent")}>최근 AI대화</button></nav>
 
     {mode==="chat"?<>
       <section className="wv2-ai-context-stack"><header><div><span><b>선택 정보 {contextItems.length}건</b></span></div><button onClick={()=>setPickerOpen(value=>!value)}><Plus size={18}/>AI 자료 추가</button></header><div className="wv2-ai-context-lines">{contextItems.map(item=>{const meta=contextMeta(item);const title=`${item.kind||"자료"} · ${item.title||item.fileName||"제목 없음"}${meta?` · ${meta}`:""}`;return <span className="wv2-ai-context-line" key={contextKey(item)} title={title}><em>{item.kind||"자료"}</em><b>{item.title||item.fileName||"제목 없음"}</b><small>{meta}</small>{item.fileAttached&&<FileText size={18}/>}<button title="선택 정보 삭제" aria-label={`${item.title||"선택 정보"} 삭제`} onClick={()=>removeContext(item)}><Trash2 size={18}/></button></span>})}{!contextItems.length&&<p>연결된 선택 정보가 없습니다.</p>}</div>
