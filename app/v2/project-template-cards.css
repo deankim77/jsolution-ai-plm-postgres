@@ -7,6 +7,10 @@
   container-type: inline-size;
 }
 
+.wv2-template-list > article[data-template-type="gate"] {
+  background-color: var(--v2-surface-gate-template);
+}
+
 .wv2-template-list > article > dl {
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr);
   column-gap: 8px;
