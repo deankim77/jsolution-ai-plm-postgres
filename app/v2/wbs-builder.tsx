@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState,type DragEvent} from "react";
 import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,Diamond,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Unlink} from "lucide-react";
-import {applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type Task} from "../../lib/wbs-builder";
+import {applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type SourceRef,type Task} from "../../lib/wbs-builder";
 import {templateTypeOf} from "../../lib/template-type";
 import {filterCollapsedWbs,useSharedWbsCollapse,WbsCollapseChevron} from "./wbs-collapse-state";
 import "./wbs-builder.css";
@@ -55,6 +55,14 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
  function update(fn:()=>Task[],msg:string){
    if(saving)return;
    try{const rows=fn();onChange(rows);say(msg);return true}catch(e){say((e as Error).message);return false}
+ }
+ function unlinkButton(task:Task,ref:SourceRef){
+   const label=task.wbsCode+" "+task.name+" ↔ "+ref.title+" 연결 해제";
+   return <button type="button" className="builder-unlink" key={ref.source+":"+ref.item} title={label} aria-label={label}
+     onClick={e=>{
+       e.stopPropagation();
+       update(()=>tasks.map(row=>row.id===task.id?{...row,refs:row.refs?.filter(r=>r!==ref)}:row),"연결을 해제했습니다. 변경 저장을 눌러 반영하세요.");
+     }}><Unlink size={18}/>연결 해제</button>;
  }
  function insert(keys:Set<string>,id:string,where:Placement|"link"){
    if(update(()=>applySource(tasks,source,keys,id,where,project.startDate,roles),where==="link"?"기존 업무를 연결했습니다.":"선택한 업무를 삽입했습니다.")){
@@ -127,7 +135,7 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
      <b>{t.wbsCode}</b>
      {editing===t.id?<input autoFocus aria-label="업무명" defaultValue={t.name} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=t.name;edit("")}}} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==t.name)onChange(tasks.map(v=>v.id===t.id?{...v,name}:v));edit("")}}/>:
        <span className="builder-name" title={t.name} onDoubleClick={()=>edit(t.id)}>{t.name}</span>}
-     {t.refs?.map(r=>r.mode==="link"?<button key={r.source+":"+r.item} title={r.title+" 연결 해제"} onClick={e=>{e.stopPropagation();onChange(tasks.map(a=>a===t?{...a,refs:a.refs?.filter(v=>v!==r)}:a))}}><Unlink size={18}/>연결 해제</button>:<small key={r.item} title={r.title}>삽입</small>)}
+     {t.refs?.map(r=>r.mode==="link"?unlinkButton(t,r):<small key={r.item} title={r.title}>삽입</small>)}
      <small>{t.kind==="summary"?"그룹":t.taskType==="gate"?"Gate":t.assigneeName}</small>
     </div>)}
     <div className="builder-end" data-drop={over==="end"?"inside":""} onClick={()=>select("")} onDragOver={e=>{e.preventDefault();mark("end")}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,"","end")}>{tasks.length?"맨 끝에 추가":"오른쪽에서 업무를 끌어오거나 새 그룹을 추가하세요."}</div>
@@ -151,12 +159,13 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
     {loading||error||!tree.length?<p>{error||(loading?"불러오는 중…":"가져올 업무가 없습니다.")}</p>:tree.map((t,i)=>{
       if(needle?!visible.has(t.id):t.parent&&(hidden.has(t.parent)||folded.has(t.parent))){hidden.add(t.id);return null}
       const target=assigned.get(t.id);
+      const ref=target?.refs?.find(r=>r.source===source.id&&r.item===t.id);
       return <div className="builder-row" key={t.id} style={{paddingInlineStart:10+16*(t.level-1)}} draggable={!saving}
        onDragStart={e=>{e.dataTransfer.setData(mime+"-source",t.id);e.dataTransfer.effectAllowed="copy"}} onDragEnd={()=>mark("")}>
        <input type="checkbox" aria-label={t.name} checked={checked.has(t.id)} onChange={e=>choose(i,e.target.checked)}/>
        {t.summary?<button title="그룹 접기 또는 펼치기" onClick={()=>fold(toggle(folded,t.id))}>{folded.has(t.id)?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>:t.taskType==="gate"?<Diamond className="builder-gate" size={18}/>:<span className="builder-dot"/>}
        <b>{t.wbsCode||t.id}</b><span className="builder-name" title={t.name}>{t.name}</span>
-       {target&&<small>{target.refs?.find(r=>r.source===source.id&&r.item===t.id)?.mode==="link"?"연결":"삽입"} · {target.wbsCode}</small>}
+       {target&&ref&&(ref.mode==="link"?<><small title={target.name}>{target.wbsCode}</small>{unlinkButton(target,ref)}</>:<small>삽입 · {target.wbsCode}</small>)}
       </div>
     })}
     {needle&&!visible.size&&<p>검색 결과가 없습니다.</p>}
