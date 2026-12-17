@@ -1,11 +1,12 @@
 "use client";
+import {templateTypeOf} from "../../lib/template-type";
 
 import {useEffect,useState} from "react";
 import {Check,Copy,Sparkles,Workflow} from "lucide-react";
 import type {V2Project} from "./project-workspaces";
 
 type TemplateWbsItem={id:string;name:string;level?:number};
-type TemplateItem={id:string;code:string;name:string;status:string;versionId:string;version:string;definition:{description?:string;roles?:string[];wbs?:TemplateWbsItem[]}};
+type TemplateItem={id:string;code:string;name:string;status:string;versionId:string;version:string;definition:{templateType?:string;description?:string;roles?:string[];wbs?:TemplateWbsItem[]}};
 
 const statusLabel=(status:string)=>status==="active"?"진행 중":status==="completed"?"완료":status==="hold"?"중단":"준비 중";
 
@@ -31,7 +32,7 @@ export function ProjectCreateWorkspace({onCancel,onCreated}:{onCancel:()=>void;o
       fetch("/api/projects",{cache:"no-store"}).then(response=>response.json()),
       fetch("/api/system/master-data",{cache:"no-store"}).then(response=>response.json()),
     ]).then(([templateData,codeData,projectData,masterData])=>{
-      const active=(templateData.templates??[]).filter((item:TemplateItem)=>item.status==="active");
+      const active=(templateData.templates??[]).filter((item:TemplateItem)=>item.status==="active"&&templateTypeOf(item.definition)==="project");
       const sources=projectData.projects??[];
       const activePartners=(masterData.partners??[]).filter((item:{status:string})=>item.status==="active");
       const activeTypes=(masterData.projectTypes??[]).filter((item:{status:string})=>item.status==="active");

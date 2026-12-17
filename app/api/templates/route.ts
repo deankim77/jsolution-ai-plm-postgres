@@ -1,8 +1,10 @@
+import {templateTypeError,templateTypeOf} from "../../../lib/template-type";
 import { getLegacyDbCompat } from "../../../db/postgres-d1-compat";
 import { ensureProjectDataFoundation, type RuntimeD1 } from "../../../db/project-data-foundation";
 import {contextErrorResponse,resolveRequestContext} from "../../../db/request-context";
 
 type WbsTemplateItem = {
+  kind?:string; taskType?:string;
   id: string;
   name: string;
   durationDays: number;
@@ -16,6 +18,7 @@ type WbsTemplateItem = {
 };
 
 type TemplateDefinition = {
+  templateType?:"project"|"gate";
   description?: string;
   roles: string[];
   wbs: WbsTemplateItem[];
@@ -70,6 +73,7 @@ export async function GET(request:Request) {
   const templates = (result.results as Array<Record<string,unknown>>).map(row => {
     const raw = parseDefinition(row.definition);
     const definition:TemplateDefinition = {
+      templateType:templateTypeOf(raw),
       description:raw.description || "",
       roles:raw.roles || [],
       wbs:raw.wbs || [],
@@ -106,6 +110,8 @@ export async function POST(request:Request) {
   if (!input.name?.trim() || !input.code?.trim() || !input.version?.trim() || !input.definition?.wbs?.length) {
     return Response.json({error:"템플릿명, 코드, 버전과 WBS를 입력해 주세요."},{status:400});
   }
+  const typeError=templateTypeError(input.definition);
+  if(typeError)return Response.json({error:typeError},{status:400});
   const duplicate = await db.prepare("SELECT id FROM templates WHERE company_id = ? AND code = ?").bind(context.companyId,input.code.trim()).first();
   if (duplicate) return Response.json({error:"이미 사용 중인 템플릿 코드입니다."},{status:409});
   const now = Math.floor(Date.now()/1000);
@@ -134,6 +140,8 @@ export async function PATCH(request:Request) {
     return Response.json({ok:true});
   }
   if (!input.definition?.wbs?.length || !input.version?.trim()) return Response.json({error:"버전과 WBS를 입력해 주세요."},{status:400});
+  const typeError=templateTypeError(input.definition);
+  if(typeError)return Response.json({error:typeError},{status:400});
   if (input.mode === "copy") {
     const copyCode = `${existing.code}-COPY-${String(now).slice(-4)}`;
     const copyId = crypto.randomUUID();
