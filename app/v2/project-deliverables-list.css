@@ -25,3 +25,23 @@
 .project-deliverables-summary strong.warn { color: #c77800; }
 .project-deliverables-list button:disabled { cursor: default; }
 .project-deliverables-list .v2-list-open:disabled { color: var(--v2-color-muted); }
+
+.wv2-canvas.project-plm-active > .project-plm-canvas-host:has(> .project-deliverables-view),
+.project-plm-view.project-deliverables-view,
+.project-deliverables-list {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+.project-deliverables-list {
+  display: flex;
+  flex-direction: column;
+}
+.project-deliverables-summary,
+.project-deliverables-summary > div {flex: none; flex-wrap: wrap; row-gap: 4px}
+.project-deliverables-list > .v2-list-table-region {
+  min-height: calc(3 * var(--v2-wbs-row-height));
+  overflow: auto;
+  scroll-padding-block-start: calc(2 * var(--v2-wbs-row-height));
+}
+.project-deliverables-list thead {position: sticky; top: 0; z-index: 2}
