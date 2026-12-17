@@ -1,3 +1,4 @@
+import {templateTypeOf} from "../../../lib/template-type";
 import {projectMasterRevision} from "../../../lib/project-master-cache";
 import { getLegacyDbCompat } from "../../../db/postgres-d1-compat";
 import { ensureProjectDataFoundation, type RuntimeD1 } from "../../../db/project-data-foundation";
@@ -114,7 +115,8 @@ export async function POST(request: Request) {
   const now = Math.floor(Date.now() / 1000);
   const projectId = crypto.randomUUID();
   const members = input.members ?? [];
-  const definition=JSON.parse(version.definition) as TemplateDefinition;
+  const definition=JSON.parse(version.definition) as TemplateDefinition & {templateType?:string};
+  if(templateTypeOf(definition)==="gate")return Response.json({error:"새 프로젝트에는 일반 프로젝트 템플릿을 선택해 주세요."},{status:400});
   const taskIds=new Map((definition.wbs??[]).map((task,index)=>[task.id||String(index+1),crypto.randomUUID()]));
   const calendar=await db.prepare("SELECT id,working_days AS workingDays FROM work_calendars WHERE company_id=? AND is_default=1").bind(context.companyId).first<{id:string;workingDays:string}>();
   const workingDays=new Set<number>((()=>{try{return JSON.parse(calendar?.workingDays||"[1,2,3,4,5]") as number[]}catch{return [1,2,3,4,5]}})());
