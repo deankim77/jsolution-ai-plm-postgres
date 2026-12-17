@@ -1,12 +1,12 @@
 "use client";
 
-import {useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {createPortal} from "react-dom";
 import {Box,FileText,GitBranch,Image as DrawingIcon} from "lucide-react";
 import {useFeatureSettings} from "./feature-settings";
 import {drawingTypeLabel} from "./drawing-type-label";
 import {V2ListTable} from "./v2-list-table";
-import {useColumnFilters} from "./use-column-filters";
+import {useColumnFilters,type ColumnSelection} from "./use-column-filters";
 import type {DocumentPreviewTarget} from "./document-preview-session";
 import "./project-deliverables-list.css";
 import "./project-plm-tabs-bridge.css";
@@ -39,6 +39,20 @@ export default function ProjectPlmTabsBridge({onActiveChange,onPreviewDocument,r
   const [bomTabHost,setBomTabHost]=useState<HTMLElement|null>(null),[bomBodyHost,setBomBodyHost]=useState<HTMLElement|null>(null);
   const [active,setActive]=useState<PlmView>(null),[project,setProject]=useState<Project|null>(null),[tasks,setTasks]=useState<Task[]>([]);
   const [deliverables,setDeliverables]=useState<Deliverable[]>([]),[versions,setVersions]=useState<Version[]>([]),[parts,setParts]=useState<Part[]>([]),[bom,setBom]=useState<BomRow[]>([]);
+  // The preview replaces the WBS portal, but this bridge stays mounted.
+  const [selections,setSelections]=useState<Record<string,ColumnSelection>>({});
+  const projectId=project?.id;
+  const rememberFilters=useCallback((selection:ColumnSelection)=>{
+    if(!projectId)return;
+    setSelections(previous=>{
+      if(previous[projectId]===selection)return previous;
+      if(Object.values(selection).some(values=>values.length))return {...previous,[projectId]:selection};
+      if(!previous[projectId])return previous;
+      const next={...previous};
+      delete next[projectId];
+      return next;
+    });
+  },[projectId]);
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[selectedBom,setSelectedBom]=useState<BomGroup|null>(null);
 
   useEffect(()=>{setActive(requestedView??null)},[resetKey,requestedView]);
@@ -121,13 +135,13 @@ export default function ProjectPlmTabsBridge({onActiveChange,onPreviewDocument,r
   if(!tabHost||!canvasHost)return null;
   return <>
     {createPortal(<><button data-project-plm-tab="deliverables" className={active==="deliverables"?"active":""} onClick={()=>setActive("deliverables")}><FileText size={18}/>산출물</button>{features.drawings&&<button data-project-plm-tab="drawings" className={active==="drawings"?"active":""} onClick={()=>setActive("drawings")}><DrawingIcon size={18}/>도면</button>}{features.partBom&&<button data-project-plm-tab="bom" className={active==="bom"?"active":""} onClick={()=>setActive("bom")}><GitBranch size={18}/>BOM</button>}</>,tabHost)}
-    {active&&(active!=="drawings"||features.drawings)&&(active!=="bom"||features.partBom)&&createPortal(<section className={`project-plm-view${active==="deliverables"?" project-deliverables-view":""}`}>{loading?<div className="project-plm-state">데이터를 불러오는 중…</div>:error?<div className="project-plm-state error">{error}</div>:active==="deliverables"?<DeliverableList key={project?.id} rows={documentRows} versions={versions} taskMap={taskMap} onOpen={item=>{if(project&&item.taskId)onOpenProjectTask?.(project.id,item.taskId)}} onPreview={onPreviewDocument}/>:active==="drawings"?<DrawingList rows={drawingRows} versions={versions} taskMap={taskMap} onOpen={item=>item.taskId&&openTask(item.taskId)} onPreview={openDrawingPreview}/>:<BomList groups={bomGroups} onOpen={openBom}/>}</section>,canvasHost)}
+    {active&&(active!=="drawings"||features.drawings)&&(active!=="bom"||features.partBom)&&createPortal(<section className={`project-plm-view${active==="deliverables"?" project-deliverables-view":""}`}>{loading?<div className="project-plm-state">데이터를 불러오는 중…</div>:error?<div className="project-plm-state error">{error}</div>:active==="deliverables"?<DeliverableList key={projectId} initialSelection={projectId?selections[projectId]:undefined} onSelectionChange={rememberFilters} rows={documentRows} versions={versions} taskMap={taskMap} onOpen={item=>{if(project&&item.taskId)onOpenProjectTask?.(project.id,item.taskId)}} onPreview={onPreviewDocument}/>:active==="drawings"?<DrawingList rows={drawingRows} versions={versions} taskMap={taskMap} onOpen={item=>item.taskId&&openTask(item.taskId)} onPreview={openDrawingPreview}/>:<BomList groups={bomGroups} onOpen={openBom}/>}</section>,canvasHost)}
     {selectedBom&&bomTabHost&&createPortal(<button className="project-bom-panel-tab active"><GitBranch size={18}/>BOM</button>,bomTabHost)}
     {selectedBom&&bomBodyHost&&createPortal(<BomPanel group={selectedBom}/>,bomBodyHost)}
   </>;
 }
 
-function DeliverableList({rows,versions,taskMap,onOpen,onPreview}:{rows:Deliverable[];versions:Version[];taskMap:Map<string,Task>;onOpen:(item:Deliverable)=>void;onPreview?: (target:DocumentPreviewTarget)=>void}){
+function DeliverableList({rows,versions,taskMap,onOpen,onPreview,initialSelection,onSelectionChange}:{initialSelection?:ColumnSelection;onSelectionChange:(selection:ColumnSelection)=>void;rows:Deliverable[];versions:Version[];taskMap:Map<string,Task>;onOpen:(item:Deliverable)=>void;onPreview?: (target:DocumentPreviewTarget)=>void}){
   const latestVersion=(item:Deliverable)=>versions.filter(version=>version.deliverableId===item.id).sort((a,b)=>b.revision-a.revision)[0];
   const revisionLabel=(item:Deliverable)=>{const latest=latestVersion(item);return latest?`Rev.${String(latest.revision).padStart(2,"0")}`:item.version||((item.revisionCount||0)>0?`Rev.${String(item.revisionCount).padStart(2,"0")}`:"미등록")};
   const taskLabel=(item:Deliverable)=>{const task=item.taskId?taskMap.get(item.taskId):undefined;return task?`${task.wbsCode} ${task.name}`:"프로젝트 공통"};
@@ -138,7 +152,8 @@ function DeliverableList({rows,versions,taskMap,onOpen,onPreview}:{rows:Delivera
     {key:"registration",label:"등록",value:item=>registered(item,versions)?"등록":"미등록"},
     {key:"status",label:"상태",value:item=>statusLabel(item.status)},
     {key:"revision",label:"Revision",value:revisionLabel},
-  ]);
+  ],undefined,initialSelection);
+  useEffect(()=>{onSelectionChange(filters.selected)},[filters.selected,onSelectionChange]);
   const registeredCount=rows.filter(item=>registered(item,versions)).length,requiredMissing=rows.filter(item=>(Number(item.required)===1||item.required===true)&&!registered(item,versions)).length;
   const columns=[{key:"source",label:"구분",width:130},{key:"name",label:"산출물명",width:280,grow:true},{key:"task",label:"WBS / Task",width:300,grow:true},{key:"registration",label:"등록",width:100},{key:"status",label:"상태",width:100},{key:"revision",label:"Revision",width:110},{key:"preview",label:"미리보기",width:100}].map(column=>({...column,header:column.key==="preview"?column.label:filters.heading(column.key)}));
   return <div className="project-deliverables-list">
