@@ -75,9 +75,10 @@ function TemplateEditor({value,saving,onClose,onSave}:{value:Template;saving:boo
 
   useEffect(()=>{
     const controller=new AbortController();
+    fetch("/api/deliverable-standards",{cache:"no-store",signal:controller.signal}).then(json).then(data=>setDocumentCategories(data.standards??[])).catch(()=>{if(!controller.signal.aborted)setMasterNotice("표준 산출물을 불러오지 못했습니다.")});
     fetch("/api/system/master-data",{cache:"no-store",signal:controller.signal}).then(json).then(data=>{
       setProjectRoles((data.projectRoles??[]).filter((item:ProjectRoleOption)=>item.enabled!==false&&item.enabled!==0));
-      setDocumentCategories((data.codes??[]).filter((item:DocumentCategoryOption)=>item.groupCode==="DELIVERABLE_CATEGORY"&&item.enabled!==false&&item.enabled!==0));
+
     }).catch(reason=>{if(!(reason instanceof DOMException&&reason.name==="AbortError"))setMasterNotice("프로젝트 Role과 문서 카테고리를 불러오지 못했습니다.")});
     return()=>controller.abort();
   },[]);
@@ -182,4 +183,3 @@ export function SourceCreateWorkspace({kind,projects,initialProjectId,editId,onC
 }
 
 function Empty({title,icon:Icon}:{title:string;icon:any}){return <div className="wv2-module-empty"><Icon size={30}/><b>{title}</b></div>}
-

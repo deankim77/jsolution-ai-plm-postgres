@@ -77,7 +77,7 @@ export function CommonCodeSettings({onMasterDataChanged}:{onMasterDataChanged?:(
     const master=await masterResponse.json();const cost=await costResponse.json();
     if(!masterResponse.ok)throw new Error(master.error||"기준정보를 불러오지 못했습니다.");
     if(!costResponse.ok)throw new Error(cost.error||"프로젝트 비용 항목을 불러오지 못했습니다.");
-    setCodes((master.codes??[]).filter((item:CommonCode)=>item.groupCode!=="DELIVERABLE_STANDARD"));
+    setCodes((master.codes??[]).filter((item:CommonCode)=>item.groupCode!=="DELIVERABLE_STANDARD"&&item.groupCode!=="DELIVERABLE_CATEGORY"));
     setPartners(master.partners??[]);setProjectTypes(master.projectTypes??[]);setProjectRoles(master.projectRoles??[]);setCostCategories(cost.categories??[]);setNotice("");
   }catch(reason){setNotice(reason instanceof Error?reason.message:"기준정보를 불러오지 못했습니다.")}finally{setLoading(false)}};
   useEffect(()=>{void load()},[]);

@@ -1,3 +1,4 @@
+import {projectStandardResolver} from "../../../../../db/deliverable-standard";
 import {readReferences,writeReferences} from "../../../../../lib/wbs-references";
 import type {SourceRef} from "../../../../../lib/wbs-builder";
 import { getLegacyDbCompat } from "../../../../../db/postgres-d1-compat";
@@ -177,6 +178,7 @@ export async function PUT(request:Request,{params}:{params:Promise<{projectId:st
   if([...incomingDeliverableIds].some(id=>!existingDeliverableIds.has(id)))return Response.json({error:"다른 프로젝트의 산출물이 포함되어 저장을 중단했습니다."},{status:400});
 
   const now=Math.floor(Date.now()/1000);
+  const resolveCategory=await projectStandardResolver(context.companyId);
   const statements:any[]=[];
   for(const task of tasks.filter(task=>task.id))statements.push(db.prepare("UPDATE wbs_tasks SET wbs_code=? WHERE id=? AND project_id=?").bind(`__editing__${task.id}`,task.id,projectId));
   for(const id of existingDeliverableIds)if(!incomingDeliverableIds.has(id))statements.push(db.prepare("DELETE FROM deliverables WHERE id=? AND project_id=?").bind(id,projectId));
@@ -195,8 +197,8 @@ export async function PUT(request:Request,{params}:{params:Promise<{projectId:st
     if(group)return;
     for(const output of task.deliverables??[]){
       if(!output.name?.trim())continue;
-      if(output.id)statements.push(db.prepare("UPDATE deliverables SET task_id=?,name=?,category=?,required=?,document_kind=?,updated_at=? WHERE id=? AND project_id=?").bind(id,output.name.trim(),output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,output.id,projectId));
-      else statements.push(db.prepare("INSERT INTO deliverables (id,project_id,task_id,name,category,required,status,document_kind,created_at,updated_at) VALUES (?,?,?,?,?,?,'planned',?,?,?)").bind(crypto.randomUUID(),projectId,id,output.name.trim(),output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,now));
+      if(output.id)statements.push(db.prepare("UPDATE deliverables SET task_id=?,name=?,category=?,required=?,document_kind=?,updated_at=? WHERE id=? AND project_id=?").bind(id,output.name.trim(),resolveCategory(output.type,output.name)||output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,output.id,projectId));
+      else statements.push(db.prepare("INSERT INTO deliverables (id,project_id,task_id,name,category,required,status,document_kind,created_at,updated_at) VALUES (?,?,?,?,?,?,'planned',?,?,?)").bind(crypto.randomUUID(),projectId,id,output.name.trim(),resolveCategory(output.type,output.name)||output.type||null,output.required===false?0:1,output.documentKind==="drawing"?"drawing":"document",now,now));
     }
   });
   if(updatedSnapshot)statements.push(db.prepare("UPDATE projects SET template_snapshot=? WHERE id=? AND company_id=?").bind(updatedSnapshot,projectId,context.companyId));
