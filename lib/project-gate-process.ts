@@ -1,9 +1,9 @@
 import type {References} from "./wbs-references";
 
-type TemplateRow={id:string;taskType?:string;kind?:string;wbsCode?:string};
+type TemplateRow={id:string;taskType?:string;kind?:string;wbsCode?:string;name?:string};
 type Definition={wbs?:TemplateRow[];templateType?:string};
 export type GateTemplate={id:string;name:string;version:string;definition:Definition|string};
-export type GateOrigin={id:string;name:string;version?:string;total?:number;code:string;order?:number};
+export type GateOrigin={id:string;name:string;version?:string;total?:number;code:string;order?:number;linked?:GateOrigin[];taskName?:string};
 type Approval={taskId:string;gateCode:string;name:string;decision?:string|null;origin?:GateOrigin};
 
 function parse<T>(value:unknown):T|undefined{
@@ -18,8 +18,7 @@ export function gateOriginResolver(raw:unknown,refs:References,templates:GateTem
   const snapshot=parse<{definition:Definition;templateName:string;version:string}>(raw);
   const base=snapshot?.definition?.templateType==="gate";
   const sources=new Map(templates.map(t=>[t.id,{...t,rows:approvals(parse<Definition>(t.definition))}]));
-  return (gate:Approval):GateOrigin=>{
-    const ref=refs[gate.taskId]?.find(r=>r.mode==="insert");
+  function resolve(gate:Approval,ref?:References[string][number]):GateOrigin{
     const prefix=gate.name.match(/^([A-Za-z]+[-_]?\d+)(?=\s|$)/)?.[1];
     if(!ref)return {id:"base",name:base&&snapshot?.templateName||"기본 Gate",version:base?snapshot?.version:undefined,
       total:base?approvals(snapshot?.definition).length||undefined:undefined,code:prefix||gate.gateCode};
@@ -27,15 +26,23 @@ export function gateOriginResolver(raw:unknown,refs:References,templates:GateTem
     const index=template?.rows.findIndex(row=>row.id===ref.item)??-1;
     const original=template?.rows[index];
     const code=(original?.wbsCode||ref.item).replace(/-(REVIEW|R)$/i,"");
-    return {id:"template:"+ref.source,name:template?.name||ref.title.split(" · ")[0]||"추가 Gate",version:template?.version,
+    return {id:"template:"+ref.source,...(ref.mode==="link"?{taskName:original?.name||ref.title}:{}),name:template?.name||ref.title.split(" · ")[0]||"추가 Gate",version:template?.version,
       total:template?.rows.length||undefined,order:index<0?undefined:index,
       code:/^[A-Za-z]+[-_]?\d+$/.test(code)?code:prefix||gate.gateCode};
+  }
+  return (gate:Approval):GateOrigin=>{
+    const links=refs[gate.taskId]??[];
+    const primary=resolve(gate,links.find(r=>r.mode==="insert"));
+    // Keep a single approval record. Only expand aliases inside process tabs.
+    const linked=links.filter(r=>r.mode==="link"&&sources.get(r.source)?.rows.some(row=>row.id===r.item))
+      .map(r=>resolve(gate,r));
+    return linked.length?{...primary,linked}:primary;
   };
 }
 
 export function gateProcesses<T extends Approval>(gates:T[]){
   const groups=new Map<string,{origin:GateOrigin;items:T[]}>();
-  for(const gate of gates){
+  for(const original of gates)for(const gate of [original,...(original.origin?.linked??[]).map(origin=>({...original,origin,name:origin.taskName||original.name}))]){
     const origin=gate.origin??{id:"base",name:"기본 Gate",code:gate.gateCode};
     const group=groups.get(origin.id)??{origin,items:[] as T[]};
     group.items.push(gate);

@@ -1,7 +1,13 @@
 export type Deliverable={id?:string;name:string;type?:string;required?:boolean;status?:string;documentKind?:"document"|"drawing"};
 export type Task={id:string;wbsCode:string;parentId?:string|null;parentCode?:string|null;level:number;sortOrder:number;kind:"summary"|"task";name:string;taskType:"normal"|"gate";durationDays:number;plannedStart?:string;plannedEnd?:string;predecessorCode?:string;roleCode?:string;assigneeUserId?:string;assigneeName?:string;completionActor?:string;completionCriteria?:string;progress:number;status:string;deliverables:Deliverable[];issueCount?:number;draft?:boolean;refs?:SourceRef[]};
 
-export type SourceRef={source:string;item:string;stage:string;title:string;mode:"insert"|"link"};
+export type SourceRef={source:string;item:string;stage:string;title:string;mode:"insert"|"link";gateReview?:boolean};
+
+// Only the original name is editable and persisted. Keep the process in the label
+// so identically named reviews from two templates can be distinguished.
+export function linkedGateSuffix(task:{refs?:SourceRef[]}){
+  return task.refs?.filter(r=>r.mode==="link").map(r=>" ("+r.title+")").join("")??"";
+};
 export type Source={id:string;name:string;gate:boolean;rows:SourceRow[]};
 export type SourceRow=Partial<Task>&{id:string;name:string;role?:string;predecessor?:string;deliverable?:string;deliverableCategory?:string;deliverableRequired?:boolean;deliverableDocumentKind?:"document"|"drawing"};
 export type Placement="before"|"inside"|"after"|"end";
@@ -63,11 +69,11 @@ export function applySource(rows:Task[],source:Source,checked:Set<string>,target
   if(!selected.length)throw Error("가져올 업무를 선택해 주세요.");
   const assigned=new Map<string,Task>();
   for(const t of rows)for(const ref of t.refs??[])if(ref.source===source.id)assigned.set(ref.item,t);
-  const ref=(t:typeof tree[number],mode:SourceRef["mode"])=>({source:source.id,item:t.id,stage:t.stage,title:source.name+" · "+t.name,mode});
+  const ref=(t:typeof tree[number],mode:SourceRef["mode"])=>({source:source.id,item:t.id,stage:t.stage,title:source.name+" · "+t.name,mode,...(mode==="link"&&t.taskType==="gate"?{gateReview:true}:{})});
   if(where==="link"){
     const t=selected[0],dest=rows.find(r=>r.id===target);
-    if(!source.gate||selected.length!==1||t.summary||t.taskType==="gate"||dest?.kind!=="task"||dest.taskType==="gate")
-      throw Error("Gate 수행 업무 한 건과 왼쪽 일반 업무 한 건을 선택해 주세요.");
+    if(!source.gate||selected.length!==1||t.summary||dest?.kind!=="task")
+      throw Error("오른쪽 Gate 프로세스와 왼쪽 WBS에서 그룹을 제외한 업무를 한 건씩 선택해 주세요.");
     if(assigned.has(t.id))throw Error("이미 적용한 업무입니다.");
     return rows.map(r=>r===dest?{...r,refs:[...(r.refs??[]),ref(t,"link")]}:r);
   }

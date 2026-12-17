@@ -2,7 +2,7 @@
 import {WbsTaskIcon} from "./wbs-task-icon";
 import {useEffect,useMemo,useState,type DragEvent} from "react";
 import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Undo2,Unlink} from "lucide-react";
-import {applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type SourceRef,type Task} from "../../lib/wbs-builder";
+import {linkedGateSuffix,applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type SourceRef,type Task} from "../../lib/wbs-builder";
 import {templateTypeOf} from "../../lib/template-type";
 import {filterCollapsedWbs,useSharedWbsCollapse,WbsCollapseChevron} from "./wbs-collapse-state";
 import "./wbs-builder.css";
@@ -148,7 +148,7 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
      {t.kind==="summary"?<button title="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:<WbsTaskIcon task={t}><span className="builder-dot"/></WbsTaskIcon>}
      <b>{t.wbsCode}</b>
      {editing===t.id?<input autoFocus aria-label="업무명" defaultValue={t.name} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=t.name;edit("")}}} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==t.name)onChange(tasks.map(v=>v.id===t.id?{...v,name}:v));edit("")}}/>:
-       <span className="builder-name" title={t.name} onDoubleClick={()=>edit(t.id)}>{t.name}</span>}
+       <span className="builder-name" title={t.name+linkedGateSuffix(t)} onDoubleClick={()=>edit(t.id)}>{t.name}{linkedGateSuffix(t)}</span>}
      {t.refs?.map(r=>r.mode==="link"?unlinkButton(t,r):<button type="button" className="builder-unlink" key={r.source+":"+r.item}
        title={r.title+" 삽입 해제"} aria-label={t.wbsCode+" "+t.name+" 삽입 해제"}
        onClick={e=>{e.stopPropagation();void undoInsertion(t,r)}}><Undo2 size={18}/>삽입 해제</button>)}
@@ -187,8 +187,8 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
     {needle&&!visible.size&&<p>검색 결과가 없습니다.</p>}
    </div>
    <footer><span>{checked.size}개 선택</span>
-    {source.gate&&<button disabled={saving||checked.size!==1||current?.kind!=="task"||current.taskType==="gate"} onClick={()=>insert(checked,selected,"link")}><Link2 size={18}/>기존 업무 연결</button>}
-    <button className="primary" disabled={saving||!checked.size} onClick={()=>insert(checked,selected,position)}><Plus size={18}/>선택 삽입</button>
+    {source.gate&&<button disabled={saving||checked.size!==1||current?.kind!=="task"} title="기존 업무에 통합합니다. 원래 업무의 유형과 승인 방식을 유지합니다." onClick={()=>insert(checked,selected,"link")}><Link2 size={18}/>기존 업무 연결</button>}
+    <button className="primary" title="별도 업무로 추가합니다." disabled={saving||!checked.size} onClick={()=>insert(checked,selected,position)}><Plus size={18}/>선택 삽입</button>
    </footer>
   </section>
  </div>

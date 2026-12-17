@@ -40,7 +40,7 @@ function GateFlow({gates,onOpen}:{gates:Gate[];onOpen:(taskId:string)=>void}){
   return <div className="wv2-gate-flow wv2-dashboard-gate-flow project-process-flow"
     style={{gridTemplateColumns:"repeat("+gates.length+",minmax(192px,1fr))"}}>
     {gates.map(gate=>{
-      return <div className="wv2-gate-node-wrap" key={gate.taskId}>
+      return <div className="wv2-gate-node-wrap" key={JSON.stringify([gate.taskId,gate.origin?.order,gateCode(gate)])}>
         <button type="button" className={decisionClass(gate.decision||gate.status)} title={gate.name} onClick={()=>onOpen(gate.taskId)}>
           <b>{gateTitle(gate)}</b>
           <span className="wv2-gate-detail-status">{decisionLabel(gate.decision||gate.status)}</span>
@@ -125,7 +125,7 @@ export function GateProjectDashboard({userId,project,tasks,onOpenTask,onNavigate
   const active=processes[0];
   const preferenceKey=userId?"v2-gate-view:"+JSON.stringify([userId,project.id]):undefined;
   const currentGate=active?.current;
-  const passedCount=processes.reduce((sum,p)=>sum+p.passed,0);
+  const passedCount=gates.filter(gate=>gate.decision==="PASS").length;
   const gateBrief=processes.map(p=>p.name+" 통과 "+p.passed+"/"+p.items.length+" · 조건부 "+p.conditional+" · "+(p.current?"현재 "+gateTitle(p.current):"검토 종료")).join(" / ");
   const priorityTasks=(delayed.length?delayed:upcoming).slice(0,5),severityRank:Record<string,number>={critical:0,high:1,medium:2,low:3},priorityIssues=[...openIssues].filter(issue=>issue.issueType!=="collaboration").sort((a,b)=>(severityRank[a.severity||"low"]??4)-(severityRank[b.severity||"low"]??4)||(a.dueDate||"9999-12-31").localeCompare(b.dueDate||"9999-12-31")).slice(0,5),priorityDeliverables=[...missingRequired].sort((a,b)=>(a.taskCode||"").localeCompare(b.taskCode||"",undefined,{numeric:true})).slice(0,5);
   const contextItems:ContextItem[]=[{id:project.id,kind:"프로젝트",title:project.name,meta:"진척률 "+progress+"%"+(gateBrief?" · "+gateBrief:"")+" · 지연 "+delayed.length+" · 열린 이슈 "+openIssues.length+" · 필수 미등록 "+missingRequired.length}];

@@ -20,11 +20,11 @@ export function writeReferences(raw:unknown,tasks:Array<{clientKey:string;refs?:
     if(groups[i]||!Array.isArray(refs))throw Error("Gate 연결을 해제한 후 그룹으로 변경해 주세요.");
     next[id]=refs.map(r=>{
       if(!r||![r.source,r.item,r.stage,r.title].every(v=>typeof v==="string"&&v.length&&v.length<=1024)||
-          !["link","insert"].includes(r.mode)||(r.mode==="link"&&task.taskType==="gate"))throw Error("Gate 연결 대상을 확인해 주세요.");
+          !["link","insert"].includes(r.mode))throw Error("Gate 연결 대상을 확인해 주세요.");
       const key=JSON.stringify([r.source,r.item]);
       if(used.has(key))throw Error("이미 적용한 Gate 업무입니다.");
       used.add(key);
-      return {source:r.source,item:r.item,stage:r.stage,title:r.title,mode:r.mode};
+      return {source:r.source,item:r.item,stage:r.stage,title:r.title,mode:r.mode,...(r.mode==="link"&&r.gateReview===true?{gateReview:true}:{})};
     });
   });
   if(!Object.keys(old).length&&!used.size)return null;
@@ -33,12 +33,18 @@ export function writeReferences(raw:unknown,tasks:Array<{clientKey:string;refs?:
 
 export type Activity={parentId?:string|null;id:string;name:string;wbsCode:string;taskType:string;status:string;issues:number;missing:string[]};
 export function reviewScope(refs:References,rows:Activity[],gateId:string){
-  const key=refs[gateId]?.find(r=>r.mode==="insert");
+  const gateRefs=refs[gateId]??[];
+  const inserted=gateRefs.find(r=>r.mode==="insert");
+  const stages=gateRefs.filter(r=>r.mode==="insert"||r.gateReview);
   const gate=rows.find(t=>t.id===gateId);
-  if(!key&&(!gate?.parentId||!Object.keys(refs).length))return;
-  const members=rows.filter(t=>t.taskType!=="gate"&&(key
-    ?refs[t.id]?.some(r=>r.source===key.source&&r.stage===key.stage)
-    :t.parentId===gate?.parentId&&!refs[t.id]?.some(r=>r.mode==="insert")));
+  if(!stages.length&&(!gate?.parentId||!Object.keys(refs).length))return;
+  // A merged review keeps its own activities and includes linked stages once.
+  const members=rows.filter(t=>{
+    if(t.taskType==="gate"||t.id===gateId)return false;
+    const activityRefs=refs[t.id]??[];
+    if(!inserted&&gate?.parentId&&t.parentId===gate.parentId&&!activityRefs.some(r=>r.mode==="insert"))return true;
+    return activityRefs.some(r=>stages.some(stage=>r.source===stage.source&&r.stage===stage.stage));
+  });
   const missingDeliverables=[...members,...rows.filter(t=>t.id===gateId)].flatMap(t=>t.missing.map(name=>({name,wbsCode:t.wbsCode})));
   const incompleteTasks=members.filter(t=>t.status!=="completed").map(({wbsCode,name})=>({wbsCode,name}));
   return {missingDeliverables,incompleteTasks,counts:{activityCount:members.length,completedActivityCount:members.length-incompleteTasks.length,

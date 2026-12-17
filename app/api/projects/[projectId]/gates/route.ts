@@ -37,8 +37,7 @@ export async function GET(request:Request,{params}:{params:Promise<{projectId:st
   const activities=Object.keys(refs).length?await readGateActivities(context.companyId,projectId):[];
   const versions=new Set<string>();
   for(const row of rows.results??[]){
-    const ref=refs[row.taskId]?.find(r=>r.mode==="insert");
-    if(ref)versions.add(ref.source);
+    for(const ref of refs[row.taskId]??[])versions.add(ref.source);
   }
   const origin=gateOriginResolver((project as {snapshot:string}).snapshot,refs,await readGateTemplates(context.companyId,[...versions]));
   const gates=(rows.results??[]).map((row:any)=>({...row,gateCode:normalizeGateCode(row.gateCode),

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {gateOriginResolver,gateProcesses} from "../lib/project-gate-process.ts";
+import {portfolioProcesses} from "../lib/portfolio-gate-process.ts";
 import {reviewScope} from "../lib/wbs-references.ts";
 import {examples} from "./gate-examples.mjs";
 
@@ -38,4 +39,20 @@ refs.extra=[{mode:"insert",source:templates[0].id,stage:"G1"}];
 const activities=["legacy","a","linked","extra","other"].map((id,i)=>({id,parentId:"parent",taskType:i<2?"gate":"normal",issues:0,missing:[],status:"planned",name:id}));
 assert.deepEqual(reviewScope(refs,activities,"legacy").incompleteTasks.map(t=>t.name),["linked","other"]);
 assert.deepEqual(reviewScope(refs,activities,"a").incompleteTasks.map(t=>t.name),["linked","extra"]);
+const shared={...base,taskId:"shared",name:"G1 착수 승인",decision:"PASS"};
+const mergedRefs={shared:templates.slice(0,2).map(t=>({mode:"link",gateReview:true,source:t.id,stage:"G1",item:"G1-REVIEW"})),
+  evidence:[{mode:"insert",source:templates[0].id,stage:"G1"}]};
+shared.origin=gateOriginResolver({},mergedRefs,templates)(shared);
+const views=gateProcesses([shared]);
+assert.deepEqual(views.map(p=>p.name),["기본 Gate",templates[0].name,templates[1].name]);
+assert.equal(views[1].items[0].name,templates[0].definition.wbs.find(t=>t.id==="G1-REVIEW").name);
+assert.ok(views.every(p=>p.passed===1&&p.items[0].taskId==="shared"));
+const metrics=[{id:"project",gates:[shared]}];
+const portfolio=portfolioProcesses(metrics);
+assert.equal(portfolio.length,3);
+assert.ok(portfolio.every(p=>p.total===1&&p.passed===1));
+assert.equal(metrics[0].gates.length,1);
+const mergedRows=[{...activities[0],id:"shared"},{...activities[2],id:"evidence",parentId:"other"},activities[4]];
+assert.equal(reviewScope(mergedRefs,mergedRows,"shared").counts.activityCount,2);
+assert.equal(gateProcesses([{...shared,origin:gateOriginResolver({}, {},templates)(shared)}]).length,1);
 console.log("Project gate process checks passed");
