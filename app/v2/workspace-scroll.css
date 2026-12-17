@@ -43,7 +43,7 @@
 }
 .wv2-content > .wv2-project-workspace > .wv2-template-list {align-content: start}
 .wv2-content > .wv2-system-suite > :is(header, nav) {flex: none}
-.wv2-content > .wv2-system-suite > nav ~ :not(.wv2-master-data, aside, [role="dialog"]) {
+.wv2-content > .wv2-system-suite > nav ~ :not(.wv2-master-data, .cch-shell, aside, [role="dialog"]) {
   min-height: 0;
   overflow: auto;
 }
@@ -62,3 +62,52 @@
 /* A single scrolling area for every cost BOM root. Each header stops at its group end. */
 .pcw-shell .pcw-bom-scroll {display: grid; grid-auto-rows: max-content; gap: 10px}
 .pcw-shell .pcw-bom-scroll .pcw-bom-table-wrap {overflow: visible}
+
+/* Common codes have two independent lists under the settings tabs. */
+.wv2-system-suite > .cch-shell {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+.cch-shell > .cch-layout {
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.cch-layout > :is(.cch-groups, .cch-detail) {
+  min-width: 0;
+  min-height: 0;
+}
+
+.cch-groups > div > button,
+.cch-detail > :is(.cch-detail-head, .cch-level2, .cch-filter) {
+  flex: none;
+}
+.cch-detail > .cch-level2 {overflow-y: hidden}
+.cch-groups > div,
+.cch-detail > .cch-table {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cch-detail > .cch-table > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+/* Column minima plus three gaps and horizontal padding. */
+.cch-detail > .cch-table > :is(header, article) {min-width: calc(618px + 3 * 10px + 2 * 12px)}
+@media (max-width: 980px) {
+  .cch-detail > .cch-table > :is(header, article) {min-width: calc(506px + 3 * 10px + 2 * 12px)}
+}
+.cch-detail > .cch-filter {grid-template-columns: minmax(0, 1fr) minmax(100px, 150px) auto}
+.cch-filter > label {min-width: 0}
+@container (max-height: 460px) {
+  .cch-head :is(small, p), .cch-detail-head :is(small, p) {display: none}
+  .cch-detail > .cch-detail-head {padding-block: 6px; align-items: center}
+  .cch-detail > :is(.cch-level2, .cch-filter) {padding-block: 5px}
+}
+@container (max-height: 350px) {
+  .cch-shell > .cch-head {display: none}
+}
