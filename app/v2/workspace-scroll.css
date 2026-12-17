@@ -63,7 +63,6 @@
 .wv2-system-suite .wv2-deliverable-category-settings > .toolbar {flex: none}
 .wv2-system-suite .wv2-operational-settings > :is(.form, .wv2-audit-table),
 .wv2-system-suite .wv2-calendar-body,
-.wv2-system-suite .wv2-deliverable-category-settings > .table,
 .wv2-system-suite .pbs-card > :is(.pbs-table, .pbs-number-form) {
   min-height: 0;
   overflow: auto;
