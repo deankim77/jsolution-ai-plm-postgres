@@ -1,6 +1,7 @@
 "use client";
+import {WbsTaskIcon} from "./wbs-task-icon";
 import {useEffect,useMemo,useState,type DragEvent} from "react";
-import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,Diamond,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Undo2,Unlink} from "lucide-react";
+import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Undo2,Unlink} from "lucide-react";
 import {applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type SourceRef,type Task} from "../../lib/wbs-builder";
 import {templateTypeOf} from "../../lib/template-type";
 import {filterCollapsedWbs,useSharedWbsCollapse,WbsCollapseChevron} from "./wbs-collapse-state";
@@ -144,7 +145,7 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
      draggable={!saving&&editing!==t.id} onDragStart={e=>{e.dataTransfer.setData(mime,t.id);e.dataTransfer.effectAllowed="move"}} onDragEnd={()=>mark("")}
      onDragOver={e=>{e.preventDefault();mark(t.id+"/"+zone(e,t))}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,t.id,zone(e,t))}>
      <GripVertical size={18}/>
-     {t.kind==="summary"?<button title="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:t.taskType==="gate"?<Diamond className="builder-gate" size={18}/>:<span className="builder-dot"/>}
+     {t.kind==="summary"?<button title="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:<WbsTaskIcon task={t}><span className="builder-dot"/></WbsTaskIcon>}
      <b>{t.wbsCode}</b>
      {editing===t.id?<input autoFocus aria-label="업무명" defaultValue={t.name} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=t.name;edit("")}}} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==t.name)onChange(tasks.map(v=>v.id===t.id?{...v,name}:v));edit("")}}/>:
        <span className="builder-name" title={t.name} onDoubleClick={()=>edit(t.id)}>{t.name}</span>}
@@ -178,7 +179,7 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
       return <div className="builder-row" key={t.id} style={{paddingInlineStart:10+16*(t.level-1)}} draggable={!saving}
        onDragStart={e=>{e.dataTransfer.setData(mime+"-source",t.id);e.dataTransfer.effectAllowed="copy"}} onDragEnd={()=>mark("")}>
        <input type="checkbox" aria-label={t.name} checked={checked.has(t.id)} onChange={e=>choose(i,e.target.checked)}/>
-       {t.summary?<button title="그룹 접기 또는 펼치기" onClick={()=>fold(toggle(folded,t.id))}>{folded.has(t.id)?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>:t.taskType==="gate"?<Diamond className="builder-gate" size={18}/>:<span className="builder-dot"/>}
+       {t.summary?<button title="그룹 접기 또는 펼치기" onClick={()=>fold(toggle(folded,t.id))}>{folded.has(t.id)?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>:<WbsTaskIcon task={target&&ref?{taskType:t.taskType,refs:[ref]}:t}><span className="builder-dot"/></WbsTaskIcon>}
        <b>{t.wbsCode||t.id}</b><span className="builder-name" title={t.name}>{t.name}</span>
        {target&&ref&&(ref.mode==="link"?<><small title={target.name}>{target.wbsCode}</small>{unlinkButton(target,ref)}</>:<small>삽입 · {target.wbsCode}</small>)}
       </div>

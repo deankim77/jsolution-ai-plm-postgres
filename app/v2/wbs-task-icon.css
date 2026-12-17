@@ -1,0 +1,11 @@
+/* Match the Gantt task column in every WBS view. */
+svg.wv2-task-icon {
+  display:inline-block;
+  flex:0 0 18px;
+  vertical-align:middle;
+  color:#9a6700;
+  fill:#fff3c4;
+}
+svg.wv2-task-icon.is-inserted {color:var(--v2-color-primary-dark);fill:#e8f6f4}
+svg.wv2-task-icon.is-linked {color:#32689b;fill:none}
+.wv2-kanban .wv2-task-icon,.wv2-calendar .wv2-task-icon {margin-inline-end:4px}
