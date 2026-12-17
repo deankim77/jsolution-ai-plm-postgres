@@ -19,6 +19,7 @@ import {
   RefreshCw,ShieldCheck,Sparkles,Table2,Target,Trash2,Users,Workflow,X,
 } from "lucide-react";
 import "./work-view-v2.css";
+import "./workspace-scroll.css";
 import "./v2-date-input.css";
 import {FilteredMyWorkWorkspace,type MyWorkScope} from "./my-workspace";
 import {durationFromRange,endFromDuration,nextBusinessDate,setActiveBusinessCalendar,toBusinessDate,type BusinessCalendar} from "./business-calendar";
