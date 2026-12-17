@@ -19,9 +19,9 @@ type Section = SettingsTab | "projectType" | "projectRole";
 type Data={organizations:any[];users:any[];roles:any[];codes:any[];partners:any[];projectTypes:any[];projectRoles:any[]};
 const empty:Data={organizations:[],users:[],roles:[],codes:[],partners:[],projectTypes:[],projectRoles:[]};
 const operationalSections=new Set<Section>(["company","notification","ai","audit","integration"]);
-const collection=(data:Data,section:Section)=>section==="organization"?data.organizations:section==="user"?data.users:section==="role"?data.roles:section==="code"?data.codes.filter(item=>item.groupCode!=="DELIVERABLE_STANDARD"):section==="deliverableCategory"?data.codes.filter(item=>item.groupCode==="DELIVERABLE_STANDARD"):section==="projectType"?data.projectTypes:section==="projectRole"?data.projectRoles:[];
+const collection=(data:Data,section:Section)=>section==="organization"?data.organizations:section==="user"?data.users:section==="role"?data.roles:section==="code"?data.codes.filter(item=>item.groupCode!=="DELIVERABLE_STANDARD"&&item.groupCode!=="DELIVERABLE_CATEGORY"):section==="deliverableCategory"?data.codes.filter(item=>item.groupCode==="DELIVERABLE_STANDARD"):section==="projectType"?data.projectTypes:section==="projectRole"?data.projectRoles:[];
 const title=(section:Section)=>sections.find(item=>item.key===section)?.label||"시스템 설정";
-const codeUsage=(groupCode?:string)=>({PROJECT_TYPE:"프로젝트 생성 · 프로젝트 필터",PARTNER_CATEGORY:"거래처 관리 · 프로젝트 생성",DELIVERABLE_CATEGORY:"문서·산출물 · WBS/템플릿 편집",COMPLETION_CONDITION:"WBS 편집 · 템플릿 편집",QUALITY_ISSUE_TYPE:"품질관리 등록 · 품질관리 수정",DESIGN_CHANGE_TYPE:"설계변경 등록 · 설계변경 수정",ISSUE_TYPE:"이슈·리스크",PROJECT_STATUS:"프로젝트 목록 · 대시보드",TASK_STATUS:"일정·WBS · MY WORK",TASK_TYPE:"WBS 편집 · 템플릿 편집",ROLE:"WBS 편집 · 템플릿 편집"} as Record<string,string>)[groupCode||""]||"시스템 공통 기준정보";
+const codeUsage=(groupCode?:string)=>({PROJECT_TYPE:"프로젝트 생성 · 프로젝트 필터",PARTNER_CATEGORY:"거래처 관리 · 프로젝트 생성",COMPLETION_CONDITION:"WBS 편집 · 템플릿 편집",QUALITY_ISSUE_TYPE:"품질관리 등록 · 품질관리 수정",DESIGN_CHANGE_TYPE:"설계변경 등록 · 설계변경 수정",ISSUE_TYPE:"이슈·리스크",PROJECT_STATUS:"프로젝트 목록 · 대시보드",TASK_STATUS:"일정·WBS · MY WORK",TASK_TYPE:"WBS 편집 · 템플릿 편집",ROLE:"WBS 편집 · 템플릿 편집"} as Record<string,string>)[groupCode||""]||"시스템 공통 기준정보";
 
 export function SystemSettingsSuite({onMasterDataChanged}:{onMasterDataChanged?:()=>void}={}){
   const {features}=useFeatureSettings();

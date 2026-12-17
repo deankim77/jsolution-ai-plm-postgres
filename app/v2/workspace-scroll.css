@@ -82,7 +82,7 @@
   overflow: auto;
 }
 .wv2-system-suite .pbs-table > :is(header, article) {min-width: 682px}
-.wv2-system-suite .wv2-deliverable-category-settings .table > :is(header, article) {min-width: 980px}
+.wv2-system-suite .wv2-deliverable-category-settings .deliverable-grid > :is(header, article) {min-width: 980px}
 @media (max-width: 1100px) {
   .wv2-system-suite .pbs-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -95,7 +95,7 @@
 .wv2-content > :is(.wv2-project-workspace, .wv2-mywork-workspace, .wv2-reports-workspace) > .v2-list-table-region thead,
 .wv2-content > .wv2-module > :is(.wv2-issue-table, .wv2-workflow-table, .wv2-document-table) > header,
 .wv2-content .wv2-master-data > .wv2-master-table > header,
-.wv2-system-suite :is(.wv2-audit-table, .pbs-table, .wv2-deliverable-category-settings .table) > header,
+.wv2-system-suite :is(.wv2-audit-table, .pbs-table, .wv2-deliverable-category-settings .deliverable-grid) > header,
 .wv2-content .pbw-library-only .pbw-part-table > header,
 .wv2-content .pcw-shell :is(.pcw-budget-table, .pcw-entry-table, .pcw-bom-table) .th {
   position: sticky;

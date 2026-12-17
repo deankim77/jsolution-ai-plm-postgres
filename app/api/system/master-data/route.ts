@@ -7,16 +7,6 @@ import {contextErrorResponse,resolveRequestContext,type RequestContext} from "..
 type D1=RuntimeD1;
 type Entity="organization"|"user"|"role"|"code"|"partner"|"projectType"|"projectRole";
 const ENTITIES=new Set<Entity>(["organization","user","role","code","partner","projectType","projectRole"]);
-const DEFAULT_DELIVERABLE_CATEGORIES=[
-  ["PLAN_DEV","기획 > 개발계획"],["PLAN_SCHEDULE","기획 > 일정"],["PLAN_ORG","기획 > 조직"],["PLAN_MEETING","기획 > 회의"],
-  ["DEV_REQUIREMENT","개발 > 요구사항"],["DEV_SPEC","개발 > 사양"],["DEV_RESULT","개발 > 개발결과"],
-  ["DESIGN_DRAWING","설계 > 도면"],["DESIGN_BOM","설계 > BOM"],["DESIGN_CHANGE","설계 > 설계변경"],
-  ["PURCHASE_QUOTE","구매 > 견적"],["PURCHASE_VENDOR","구매 > 업체평가"],["PURCHASE_ORDER","구매 > 발주"],
-  ["QUALITY_FMEA","품질 > FMEA"],["QUALITY_INSPECTION","품질 > 검사기준"],["QUALITY_TEST","품질 > 시험결과"],["QUALITY_ISIR","품질 > ISIR"],
-  ["PRODUCTION_PROCESS","생산 > 공정계획"],["PRODUCTION_STANDARD","생산 > 작업표준"],["PRODUCTION_TRANSFER","생산 > 양산이관"],
-  ["APPROVAL_GATE","승인 > Gate"],["APPROVAL_SIGN","승인 > 승인서"],["APPROVAL_FINAL","승인 > 완료보고"],
-  ["COMMON_CONTRACT","공통 > 계약"],["COMMON_REFERENCE","공통 > 참고자료"],["COMMON_ETC","공통 > 기타"],
-] as const;
 const DEFAULT_COMPLETION_CONDITIONS=[["PROGRESS","진척 완료"],["REQUIRED_UPLOAD","필수 등록"],["REQUIRED_APPROVAL","필수 승인"],["CHILD_COMPLETE","하위 완료"],["GATE_APPROVAL","Gate 승인"],["OWNER_CONFIRM","담당 확인"]] as const;
 const DEFAULT_QUALITY_ISSUE_TYPES=[["DESIGN","설계 문제"],["MATERIAL_PART","자재·부품 문제"],["EQUIPMENT","설비 문제"],["WORK_METHOD","작업방법 문제"],["MANUFACTURING_PROCESS","제조·공정 문제"],["INSPECTION_TEST","검사·시험 문제"],["DOCUMENT_SPEC","문서·사양 문제"],["SUPPLIER","협력사 문제"],["CUSTOMER_FIELD","고객·현장 문제"],["OTHER","기타"]] as const;
 const DEFAULT_DESIGN_CHANGE_TYPES=[["DESIGN_SPEC","설계·사양 변경"],["DRAWING","도면 변경"],["BOM","BOM 변경"],["SW","SW 변경"],["MATERIAL_PART","자재·부품 변경"],["MANUFACTURING_PROCESS","제조·공정 변경"],["QUALITY_IMPROVEMENT","품질 개선"],["CUSTOMER_REQUEST","고객 요구"],["COST_REDUCTION","원가 절감"],["REGULATION_CERTIFICATION","법규·인증 대응"],["OTHER","기타"]] as const;
@@ -52,7 +42,6 @@ async function ensureSystemFoundation(db:D1,companyId:string){
     db.prepare(`CREATE TABLE IF NOT EXISTS project_role_catalog (id text PRIMARY KEY NOT NULL,company_id text NOT NULL,code text NOT NULL,name text NOT NULL,group_name text NOT NULL,required integer DEFAULT 0 NOT NULL,enabled integer DEFAULT 1 NOT NULL,sort_order integer DEFAULT 0 NOT NULL,created_at integer NOT NULL,updated_at integer NOT NULL,FOREIGN KEY(company_id) REFERENCES companies(id))`),
     db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS project_role_catalog_company_code_uq ON project_role_catalog(company_id,code)"),
     ...[["partner-category-customer","PARTNER_CATEGORY","CUSTOMER","고객사",0],["partner-category-supplier","PARTNER_CATEGORY","SUPPLIER","공급사",1],["partner-category-outsource","PARTNER_CATEGORY","OUTSOURCE","외주처",2],["partner-category-other","PARTNER_CATEGORY","OTHER","기타",3]].map(([id,group,code,label,sort])=>db.prepare("INSERT OR IGNORE INTO common_codes (id,company_id,group_code,code,label,version,sort_order,enabled,created_at,updated_at) VALUES (?,?,?,?,?,1,?,1,?,?)").bind(id,companyId,group,code,label,sort,now,now)),
-    ...(false?DEFAULT_DELIVERABLE_CATEGORIES:[]).map(([code,label],sort)=>db.prepare("INSERT OR IGNORE INTO common_codes (id,company_id,group_code,code,label,version,sort_order,enabled,created_at,updated_at) VALUES (?,?,?,?,?,1,?,1,?,?)").bind(`deliverable-category-${code.toLowerCase().replaceAll('_','-')}`,companyId,"DELIVERABLE_CATEGORY",code,label,sort*10,now,now)),
     ...DEFAULT_COMPLETION_CONDITIONS.map(([code,label],sort)=>db.prepare("INSERT OR IGNORE INTO common_codes (id,company_id,group_code,code,label,version,sort_order,enabled,created_at,updated_at) VALUES (?,?,?,?,?,1,?,1,?,?)").bind(`completion-condition-${code.toLowerCase().replaceAll('_','-')}`,companyId,"COMPLETION_CONDITION",code,label,sort*10,now,now)),
     ...DEFAULT_QUALITY_ISSUE_TYPES.map(([code,label],sort)=>db.prepare("INSERT OR IGNORE INTO common_codes (id,company_id,group_code,code,label,version,sort_order,enabled,created_at,updated_at) VALUES (?,?,?,?,?,1,?,1,?,?)").bind(`quality-issue-type-${code.toLowerCase().replaceAll('_','-')}`,companyId,"QUALITY_ISSUE_TYPE",code,label,sort*10,now,now)),
     ...DEFAULT_DESIGN_CHANGE_TYPES.map(([code,label],sort)=>db.prepare("INSERT OR IGNORE INTO common_codes (id,company_id,group_code,code,label,version,sort_order,enabled,created_at,updated_at) VALUES (?,?,?,?,?,1,?,1,?,?)").bind(`design-change-type-${code.toLowerCase().replaceAll('_','-')}`,companyId,"DESIGN_CHANGE_TYPE",code,label,sort*10,now,now)),
