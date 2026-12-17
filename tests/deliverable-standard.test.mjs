@@ -20,3 +20,26 @@ test("경로 및 표준 코드를 보존하고 중복 명칭과 회사별 코드
   assert.equal(resolve("CUSTOM","착수보고서"),undefined);
   assert.equal(resolve(null,"착수보고서"),undefined);
 });
+
+import {groupPending,reviewedRows} from "../scripts/migrate-deliverable-categories.mjs";
+test("Gate 기록과 승인서 및 요청서를 구분한다",()=>{
+  const classify=standardResolver([
+    {code:"P08_APPROVAL_RECORD",label:"승인 이력서"},
+    {code:"P08_GATE_APPROVAL",label:"Gate 승인서"},
+    {code:"P05_INSPECTION",label:"검사 기준서"},
+  ]);
+  assert.equal(classify("APPROVAL_GATE","G3 단계 검토 및 승인 기록"),"P08_APPROVAL_RECORD");
+  assert.equal(classify("CIM · Gate 관리","최종 Gate 승인서"),"P08_GATE_APPROVAL");
+  assert.equal(classify("CIM · Gate 관리","Gate 승인 요청서"),undefined);
+  assert.equal(classify("QUALITY_INSPECTION","초기 양산품 전수 검사 결과서"),undefined);
+  assert.equal(classify("DEV_SPEC","원단 설계 사양서"),undefined);
+});
+test("그룹 검토는 분류와 이름이 모두 같은 기존 행에만 적용하고 개별 선택을 우선한다",()=>{
+  const pending=["A","B","A"].map((category,id)=>({id,category,name:"검토서",to:""}));
+  const pendingGroups=groupPending(pending);
+  pendingGroups[0].to="STD1";
+  pending[2].to="STD2";
+  assert.deepEqual(reviewedRows({pending,pendingGroups}).map(d=>[d.id,d.to]),[[0,"STD1"],[2,"STD2"]]);
+  assert.deepEqual(reviewedRows({pending}).map(d=>d.id),[2]);
+  assert.throws(()=>reviewedRows({pending:pending.slice(0,2),pendingGroups}),/그룹/);
+});

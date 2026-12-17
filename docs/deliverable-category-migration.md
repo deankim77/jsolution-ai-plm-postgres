@@ -22,3 +22,7 @@ node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --apply --revi
 node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --rollback backup.json
 node scripts/migrate-deliverable-categories.mjs dean@jsolution.io --apply --rollback backup.json
 ~~~
+
+## 반복되는 미확정 항목 검토
+
+새 미리보기 파일의 pendingGroups는 원래 분류와 산출물명이 같은 항목을 건수순으로 묶는다. 같은 이름이라도 프로젝트마다 의미가 다를 수 있으므로 pending에서 프로젝트별 내역을 확인한다. 묶음 전체에 동일한 표준을 적용하려면 pendingGroups의 to에 표준 코드를 적는다. 개별 pending의 to에 값이 있으면 그 값이 우선한다. 개별 to가 비어 있으면 그룹 값을 따르므로 일부만 적용하려면 그룹 값을 비우고 개별 행만 작성한다. 이후 위의 --review 명령으로 검토한다. 분류에 맞는 표준이 없으면 양쪽 모두 비워 둔다.
