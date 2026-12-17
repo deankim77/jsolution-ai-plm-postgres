@@ -1,5 +1,5 @@
 import {portfolioOrigins} from "../../../db/wbs-reference-repository";
-import {currentStage,currentApproval,portfolioProcesses} from "../../../lib/portfolio-gate-process";
+import {currentStage,currentApproval,portfolioProcesses,processStages} from "../../../lib/portfolio-gate-process";
 import {projectMasterRevision} from "../../../lib/project-master-cache";
 import { getLegacyDbCompat } from "../../../db/postgres-d1-compat";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -122,7 +122,7 @@ export async function GET(request:Request){
       const gateCodes=process.codes;
       const scoped=rows.filter(item=>process.current.has(item.id)).map(item=>({
         ...item,gateSummary:{currentGate:process.current.get(item.id)},
-        gates:item.gates.filter((gate:any)=>gate.origin?.id===process.id)
+        gates:item.gates.flatMap(processStages).filter((gate:any)=>gate.origin?.id===process.id)
       }));
       const cumulative=process.stages.map(({gateCode,count})=>({gateCode,count}));
       const currentDistribution=process.distribution.filter(stage=>stage.count>0);

@@ -16,10 +16,14 @@ export function currentStage(gates:Gate[]){
   return next?code(next):gates.length?"COMPLETE":"";
 }
 
+export function processStages<T extends Gate>(gate:T){
+  return [gate,...(gate.origin?.linked??[]).map(origin=>({...gate,origin}))];
+}
+
 export function portfolioProcesses(metrics:Metric[]){
   const groups=new Map<string,{name:string;version?:string;projects:Map<string,Gate[]>}>();
   const delayed=new Set(metrics.filter(m=>Number(m.delayedCount)>0).map(m=>m.id));
-  for(const metric of metrics)for(const gate of metric.gates??[]){
+  for(const metric of metrics)for(const gate of (metric.gates??[]).flatMap(processStages)){
     const {id,name,version}=gate.origin??{id:"base",name:"기본 Gate"};
     const group=groups.get(id)??{name,version,projects:new Map<string,Gate[]>()};
     const list=group.projects.get(metric.id)??[];

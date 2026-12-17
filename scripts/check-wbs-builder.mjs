@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {applySource,moveBlock} from "../lib/wbs-builder.ts";
+import {linkedGateSuffix,applySource,moveBlock} from "../lib/wbs-builder.ts";
 import {writeReferences,readReferences,reviewScope} from "../lib/wbs-references.ts";
 import {examples} from "./gate-examples.mjs";
 
@@ -17,7 +17,22 @@ for(const s of sources){
   assert.equal(rows[2].roleCode,"QA");
   assert.equal(rows[3].taskType,"gate");
   assert.throws(()=>apply(rows,s,keys),/새로 삽입/);
-  assert.throws(()=>apply([base],s,["G1-REVIEW"],base.id,"link"),/수행 업무/);
+  for(const taskType of ["normal","gate"]){
+    const target={...base,taskType};
+    const [merged]=apply([target],s,["G1-REVIEW"],base.id,"link");
+    assert.equal(merged.taskType,taskType);
+    assert.equal(merged.name,base.name);
+    assert.equal(merged.progress,100);
+    assert.equal(merged.deliverables,base.deliverables);
+    assert.throws(()=>apply([merged],s,["G1-REVIEW"],base.id,"link"),/이미/);
+    const saved=writeReferences({},[{...merged,clientKey:base.id}],new Map([[base.id,"db"]]),[false]);
+    const restored=readReferences(saved).db;
+    assert.equal(restored[0].gateReview,true);
+    assert.equal(linkedGateSuffix({refs:restored})," ("+s.name+" · "+s.rows.find(t=>t.id==="G1-REVIEW").name+")");
+    assert.equal(linkedGateSuffix({refs:[]}),"");
+    assert.equal(linkedGateSuffix(rows[3]),"");
+  }
+  assert.throws(()=>apply([base],s,[s.rows[0].id],base.id,"link"),/그룹/);
   assert.throws(()=>moveBlock(rows,rows[1].id,rows[2].id,"after"),/자기 자신/);
   const moved=moveBlock(rows,rows[1].id,base.id,"before");
   assert.equal(moved[1].predecessorCode,moved[3].wbsCode);

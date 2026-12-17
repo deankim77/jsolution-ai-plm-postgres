@@ -34,7 +34,7 @@ export async function portfolioOrigins(companyId:string,ids:string[]){
     WHERE company_id=${companyId} AND id IN (${sql.join(ids.map(id=>sql`${id}`),sql`, `)})`);
   const projects=result.rows.map(p=>({...p,refs:readReferences(p.snapshot)}));
   const sources=new Set<string>();
-  for(const p of projects)for(const refs of Object.values(p.refs))for(const ref of refs)if(ref.mode==="insert")sources.add(ref.source);
+  for(const p of projects)for(const refs of Object.values(p.refs))for(const ref of refs)sources.add(ref.source);
   const templates=await readGateTemplates(companyId,[...sources]);
   for(const p of projects){
     const resolve=gateOriginResolver(p.snapshot,p.refs,templates);
