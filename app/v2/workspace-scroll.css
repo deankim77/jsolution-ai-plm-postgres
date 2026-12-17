@@ -1,0 +1,64 @@
+/* Use the available workspace track. Only the results pane scrolls.
+   Match list roots, leaving editors, previews, dashboards and WBS alone. */
+.wv2-content > :is(
+  .wv2-project-workspace:has(> .v2-list-table-region, > .wv2-template-list),
+  .wv2-issue-workspace, .wv2-mywork-workspace, .wv2-reports-workspace,
+  .wv2-workflow-module:has(> .wv2-workflow-table),
+  .wv2-document-workspace:has(> .wv2-document-table),
+  .pbw-library-only, .pcw-shell, .wv2-system-suite
+) {
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Intermediate panes must shrink with their parent, including when a notice appears. */
+.wv2-content .pbw-library-only > .pbw-library,
+.wv2-content .wv2-system-suite > .wv2-master-data,
+.wv2-content .pcw-shell > :is(.pcw-summary, .pcw-bom, .pcw-entries),
+.wv2-content .pcw-shell :is(.pcw-budget-table, .pcw-entry-list) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.wv2-content > :is(.wv2-project-workspace, .wv2-mywork-workspace, .wv2-reports-workspace) > .v2-list-table-region,
+.wv2-content > .wv2-project-workspace > .wv2-template-list,
+.wv2-content > .wv2-module > :is(.wv2-issue-table, .wv2-workflow-table, .wv2-document-table),
+.wv2-content .pbw-library-only .pbw-part-table,
+.wv2-content .wv2-master-data > .wv2-master-table,
+.wv2-content .pcw-shell :is(.pcw-budget-table > .rows, .pcw-entry-table, .pcw-bom-scroll) {
+  min-height: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: auto;
+  scroll-padding-block-start: calc(2 * var(--v2-wbs-row-height));
+}
+.wv2-content > .wv2-project-workspace > .wv2-template-list {align-content: start}
+.wv2-content > .wv2-system-suite > :is(header, nav) {flex: none}
+.wv2-content > .wv2-system-suite > nav ~ :not(.wv2-master-data, aside, [role="dialog"]) {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Keep headings in the same horizontal scroll context as their rows. */
+.wv2-content > :is(.wv2-project-workspace, .wv2-mywork-workspace, .wv2-reports-workspace) > .v2-list-table-region thead,
+.wv2-content > .wv2-module > :is(.wv2-issue-table, .wv2-workflow-table, .wv2-document-table) > header,
+.wv2-content .wv2-master-data > .wv2-master-table > header,
+.wv2-content .pbw-library-only .pbw-part-table > header,
+.wv2-content .pcw-shell :is(.pcw-budget-table, .pcw-entry-table, .pcw-bom-table) .th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* A single scrolling area for every cost BOM root. Each header stops at its group end. */
+.pcw-shell .pcw-bom-scroll {display: grid; grid-auto-rows: max-content; gap: 10px}
+.pcw-shell .pcw-bom-scroll .pcw-bom-table-wrap {overflow: visible}

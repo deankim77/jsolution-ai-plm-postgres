@@ -1,12 +1,12 @@
 "use client";
 
-import {useEffect,useRef,type ReactNode} from "react";
+import {useEffect,useRef,type ReactNode,type Ref,type UIEventHandler} from "react";
 import "./v2-list-table.css";
 
 export type V2ListColumn={key:string;label:string;header?:ReactNode;width:number;grow?:boolean;headerFilter?:ReactNode};
 
-export function V2ListTable({label,columns,children,empty,footer}:{label:string;columns:V2ListColumn[];children:ReactNode;empty?:ReactNode;footer?:ReactNode}){
-  return <div className="v2-list-table-region" role="region" aria-label={label} tabIndex={0}>
+export function V2ListTable({label,columns,children,empty,footer,scrollRef,onScroll}:{scrollRef?:Ref<HTMLDivElement>;onScroll?:UIEventHandler<HTMLDivElement>;label:string;columns:V2ListColumn[];children:ReactNode;empty?:ReactNode;footer?:ReactNode}){
+  return <div ref={scrollRef} onScroll={onScroll} className="v2-list-table-region" role="region" aria-label={label} tabIndex={0}>
     <table className="v2-list-table" style={{minWidth:columns.reduce((sum,column)=>sum+column.width,0)}}>
       <caption className="v2-list-sr-only">{label}</caption>
       <colgroup>{columns.map(column=><col key={column.key} style={column.grow?undefined:{width:column.width}}/>)}</colgroup>
