@@ -29,6 +29,52 @@ const aliases: Record<string, [RegExp, string][]> = {
   COMMON_CONTRACT: [[/계약서$/, "P04_CONTRACT"]],
 };
 
+// Match the document within its original category. Never map a whole legacy group.
+const legacyNames: Record<string, [RegExp, string][]> = {
+  DEV_SPEC: [[/^(원단설계사양서|최종사양확정서|.+시스템기본설계사양서)$/, "P02_SPEC"]],
+  DESIGN_ELECTRICAL: [[/^전기·제어설계사양서$/, "P02_SPEC"]],
+  DEV_REQUIREMENT: [[/^고객요구사항정의서$/, "P01_REQUIRE_ANALYSIS"]],
+  APPROVAL_GATE: [[/^G\d+단계검토(·|및)승인기록$/i, "P08_APPROVAL_RECORD"]],
+  "Gate 승인": [[/^G\d+Gate검토체크리스트$/i, "P08_GATE_CHECK"]],
+  PRODUCTION_TRANSFER: [[/^양산이관확인서$/, "P07_TRANSFER"]],
+  PRODUCTION_PROCESS: [[/^양산공정조건서$/, "P06_PROCESS_CONDITION"]],
+  PRODUCTION_CAPA: [[/^FULLCAPA검증결과서$/i, "P05_VALIDATION"]],
+  DESIGN_DRAWING: [[/^샘플DWG등록\d+$/i, "P02_DRAWING"]],
+  DRAWING: [[/^(원료이송계통도|ControlPanel전기개략도)HD-[A-Z]+-\d+$/i, "P02_DRAWING"]],
+  COMMON_REFERENCE: [
+    [/^(상품개발추진|업무개선추진|프로젝트수행)계획서$/, "P01_EXEC_PLAN"],
+    [/^(상품개발요건정의서|기능및연계요건정의서|사용자요구사항정의서|현행업무분석서)$/, "P01_REQUIRE_ANALYSIS"],
+    [/^사용자인수검증결과서$/, "P05_VALIDATION"],
+    [/^(통합|단위)테스트결과서$/, "P03_TEST_RESULT"],
+    [/^업무개선완료보고서$/, "P01_FINAL_REPORT"],
+  ],
+  GENERAL: [[/^성능시험결과보고서$/, "P03_TEST_RESULT"]],
+  "CSM 신차개발": [
+    [/회의록$/, "P01_MEETING"], [/^프로젝트완료보고서$/, "P01_FINAL_REPORT"],
+    [/^검사기준서$/, "P05_INSPECTION"], [/^접수도면$/, "P02_DRAWING"],
+    [/^(新ISIR18단계최종|부품ISIR)승인서$/, "P05_ISIR"],
+    [/^신기술·신공법·신규자재개발결과서$/, "P03_DEV_RESULT"],
+    [/^한계내구·악의조건시험결과서$/, "P03_TEST_RESULT"],
+    [/^시작품검증결과서$/, "P05_VALIDATION"], [/^공정FMEA$/, "P05_FMEA"],
+    [/^원부자재업체평가표$/, "P04_VENDOR_EVAL"], [/^(양산|시작품)관리계획서$/, "P06_CONTROL_PLAN"],
+  ],
+  "CIM · Gate 관리": [
+    [/^Gate체크리스트$/, "P08_GATE_CHECK"], [/^최종Gate승인서$/, "P08_GATE_APPROVAL"],
+    [/^프로젝트완료보고서$/, "P01_FINAL_REPORT"],
+  ],
+  "CIM · 도면 관리": [[/^(기준|변경)도면$/, "P02_DRAWING"], [/^변경BOM$/, "P02_BOM"]],
+  "CIM · 품질 관리": [[/^조치결과서$/, "P05_ACTION"]],
+  "CIM · 협업 관리": [
+    [/^양산이관완료서$/, "P07_TRANSFER"], [/^TFT조직도$/, "P01_TFT_ORG"], [/회의록$/, "P01_MEETING"],
+  ],
+  "CIM · 메일 / 알람 / 결재": [[/^Gate\d+승인서$/, "P08_GATE_APPROVAL"]],
+  "CIM · 문서 관리": [
+    [/^(개발품|양산품)사양서$/, "P02_SPEC"], [/^최종도면$/, "P02_DRAWING"],
+    [/^(최종BOM|BOM초안)$/, "P02_BOM"],
+  ],
+  "CIM · 기타 (시스템 공통)": [[/^주간보고서$/, "P01_WEEKLY_REPORT"]],
+};
+
 const compact = (text: string) => text.normalize("NFC").replace(/\s+/g, "");
 export function standardResolver(standards: Standard[]) {
   const codes = new Set(standards.map(row => row.code));
@@ -43,9 +89,13 @@ export function standardResolver(standards: Standard[]) {
     if (codes.has(old)) return old;
     const path = compact(old);
     if (labels.has(path)) return labels.get(path) || undefined;
+    const key = compact(name || "");
+    if (Object.hasOwn(legacyNames, old)) {
+      const match = legacyNames[old].find(([pattern]) => pattern.test(key));
+      if (match) return codes.has(match[1]) ? match[1] : undefined;
+    }
     // Never infer a replacement for an unknown customer code or obsolete full path.
     if (!Object.hasOwn(aliases, old) && !["PLAN_SCHEDULE","APPROVAL_FINAL","COMMON_REFERENCE","COMMON_ETC","GENERAL"].includes(old)) return;
-    const key = compact(name || "");
     if (labels.has(key)) return labels.get(key) || undefined;
     const match = aliases[old]?.find(([pattern]) => pattern.test(key));
     return match && codes.has(match[1]) ? match[1] : undefined;

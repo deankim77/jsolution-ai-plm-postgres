@@ -5,6 +5,30 @@ import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {standardResolver} from "../lib/deliverable-standard.ts";
 
+const groupKey = row => JSON.stringify([row.category,row.name]);
+
+export function groupPending(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = groupKey(row);
+    if (!groups.has(key)) groups.set(key,{category:row.category,name:row.name,count:0,to:""});
+    groups.get(key).count++;
+  }
+  return [...groups.values()].sort((a,b)=>b.count-a.count);
+}
+
+export function reviewedRows(review) {
+  const byGroup = new Map();
+  const counts = new Map(groupPending(review.pending).map(group=>[groupKey(group),group.count]));
+  for (const group of review.pendingGroups ?? []) {
+    if (!group.to) continue;
+    const key = groupKey(group);
+    if (counts.get(key)!==group.count || byGroup.has(key)) throw Error("검토 그룹 확인 필요 "+group.name);
+    byGroup.set(key,group.to);
+  }
+  return review.pending.map(row=>({...row,to:row.to || byGroup.get(groupKey(row))})).filter(row=>row.to);
+}
+
 export async function migrate(db, email, {apply=false, review, rollback, save}={}) {
   await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
   try {
@@ -23,7 +47,7 @@ export async function migrate(db, email, {apply=false, review, rollback, save}={
     let unchanged=0;
     if(snapshot) {
       if(rollback && !rollback.applied) throw Error("적용 백업이 필요합니다.");
-      const selected = rollback ? rollback.changes : review.pending.filter(d=>d.to);
+      const selected = rollback ? rollback.changes : reviewedRows(review);
       const seen=new Set();
       for(const item of selected) {
         const d=current.get(item.id);
@@ -40,7 +64,7 @@ export async function migrate(db, email, {apply=false, review, rollback, save}={
         else pending.push({...d,to:""});
       }
     }
-    const report={format:1,company,applied:apply,unchanged,changes,pending,standards};
+    const report={format:1,company,applied:apply,unchanged,pendingGroups:groupPending(pending),changes,pending,standards};
     if(apply && changes.length) {
       for(const row of changes) {
         const result=await db.query("UPDATE deliverables d SET category=$1 WHERE d.id=$2 AND d.project_id=$3 AND d.category IS NOT DISTINCT FROM $4 AND EXISTS (SELECT 1 FROM projects p WHERE p.id=d.project_id AND p.company_id=$5) RETURNING d.id",[row.to,row.id,row.project_id,row.category,company]);
@@ -71,6 +95,6 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   await db.connect();
   try {
     const report=await migrate(db,email,{...options,apply,save:data=>writeFileSync(file,JSON.stringify(data,null,2),{flag:"wx",mode:0o600})});
-    console.log(apply?"적용 완료":"미리보기", {company:report.company,changes:report.changes.length,pending:report.pending.length,unchanged:report.unchanged,file});
+    console.log(apply?"적용 완료":"미리보기", {company:report.company,changes:report.changes.length,pending:report.pending.length,groups:report.pendingGroups.length,unchanged:report.unchanged,file});
   } finally {await db.end()}
 }
