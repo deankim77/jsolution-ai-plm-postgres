@@ -12,7 +12,7 @@ const projects=[
 const [base,extra]=portfolioProcesses(projects);
 assert.equal(currentStage([]),"");
 assert.deepEqual(portfolioProcesses([projects[3]]),[]);
-assert.deepEqual(base.codes,["G1","G4","조건부"]);
+assert.deepEqual(base.codes,["G1","G4"]);
 assert.equal(base.total,4);
 assert.equal(base.passed,2);
 assert.equal(base.conditional,1);
@@ -20,7 +20,16 @@ assert.equal(base.waiting,1);
 assert.equal(base.delayed,1);
 assert.deepEqual(base.stages[0].projectIds,["passed"]);
 assert.equal(base.current.get("passed"),"COMPLETE");
-assert.equal(base.current.get("conditional"),"조건부");
+assert.equal(base.current.get("conditional"),"G4");
+assert.deepEqual(base.stages[1].projectIds,["passed"]);
+assert.deepEqual(base.distribution,[
+  {gateCode:"G1",count:1},{gateCode:"G4",count:1},{gateCode:"COMPLETE",count:1}
+]);
+const conditional=gate("base",6,"CONDITIONAL_PASS");
+assert.equal(currentStage([gate("base",5,"PASS"),conditional]),"G6");
+assert.equal(currentStage([gate("base",7,"REVIEW"),conditional]),"G6");
+assert.equal(currentStage([conditional,gate("base",3,"CONDITIONAL_PASS")]),"G3");
+assert.equal(currentStage([{...conditional,decision:"PASS"}]),"COMPLETE");
 assert.equal(extra.current.get("mixed"),"G2");
 assert.equal(extra.codes[12],"G13");
 assert.deepEqual(extra.stages[0].projectIds,["mixed"]);
