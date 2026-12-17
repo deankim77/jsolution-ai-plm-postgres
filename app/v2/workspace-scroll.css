@@ -48,6 +48,34 @@
   overflow: auto;
 }
 
+/* Tab headings share the action row. Keep the existing typography of each panel. */
+.wv2-system-suite header .wv2-settings-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+}
+.wv2-system-suite header .wv2-settings-heading > :is(h2, h3, small, p) {margin: 0}
+.wv2-system-suite header .wv2-settings-heading > small {white-space: nowrap}
+.wv2-system-suite header .wv2-settings-heading > p {min-width: 0; overflow-wrap: anywhere}
+.wv2-system-suite header:has(> .wv2-settings-heading),
+.wv2-system-suite .wv2-operational-settings > header > div {align-items: center; min-width: 0}
+.wv2-system-suite header:has(.wv2-settings-heading) > button {flex: none; white-space: nowrap}
+.wv2-system-suite .wv2-operational-settings > header {
+  min-height: 0;
+  padding-block: 10px;
+  gap: 12px;
+}
+.wv2-system-suite .wv2-operational-settings > header > div > svg {flex: none}
+.wv2-system-suite .wv2-master-data > header,
+.wv2-system-suite .wv2-settings-grid > main > header {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+.wv2-system-suite .wv2-settings-grid > main {padding-top: 12px}
+.wv2-system-suite .cch-detail-head {padding-block: 10px}
+
 /* Settings panels keep their actions outside the scrolling content. */
 .wv2-content > .wv2-system-suite > :is(
   .wv2-operational-settings, .wv2-settings-workspace, .wv2-deliverable-category-settings, .pbs-settings
@@ -156,7 +184,6 @@
 .cch-detail > .cch-filter {grid-template-columns: minmax(0, 1fr) minmax(100px, 150px) auto}
 .cch-filter > label {min-width: 0}
 @container (max-height: 460px) {
-  .cch-head :is(small, p), .cch-detail-head :is(small, p) {display: none}
   .cch-detail > .cch-detail-head {padding-block: 6px; align-items: center}
   .cch-detail > :is(.cch-level2, .cch-filter) {padding-block: 5px}
 }
