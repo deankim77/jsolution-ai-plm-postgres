@@ -1,3 +1,5 @@
+import {readReferences,reviewScope} from "../../../../../lib/wbs-references";
+import {readGateActivities} from "../../../../../db/wbs-reference-repository";
 import { getLegacyDbCompat } from "../../../../../db/postgres-d1-compat";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {canManageProject,contextErrorResponse,requireProjectAccess,resolveRequestContext} from "../../../../../db/request-context";
@@ -19,7 +21,7 @@ async function ensureTables(db:D1){
 export async function GET(request:Request,{params}:{params:Promise<{projectId:string}>}){
   const {projectId}=await params,db=await runtimeDb();await ensureTables(db);
   let context;try{context=await resolveRequestContext(request,db);await requireProjectAccess(db,context,projectId)}catch(reason){return contextErrorResponse(reason)??Response.json({error:"사용자 권한을 확인하지 못했습니다."},{status:500})}
-  const project=await db.prepare("SELECT id FROM projects WHERE id=? AND company_id=?").bind(projectId,context.companyId).first();if(!project)return Response.json({error:"프로젝트를 찾을 수 없습니다."},{status:404});
+  const project=await db.prepare("SELECT id,template_snapshot AS snapshot FROM projects WHERE id=? AND company_id=?").bind(projectId,context.companyId).first();if(!project)return Response.json({error:"프로젝트를 찾을 수 없습니다."},{status:404});
   const rows=await db.prepare(`SELECT w.id AS taskId,w.wbs_code AS gateCode,w.name,w.planned_end AS plannedDate,w.status,w.progress,
     d.decision,d.note,d.decided_at AS decidedAt,u.name AS decidedBy,
     (SELECT COUNT(*) FROM wbs_tasks s WHERE s.project_id=w.project_id AND s.parent_id=w.parent_id AND s.id<>w.id AND s.kind<>'summary') AS activityCount,
@@ -30,7 +32,10 @@ export async function GET(request:Request,{params}:{params:Promise<{projectId:st
     LEFT JOIN project_gate_decisions d ON d.id=(SELECT d2.id FROM project_gate_decisions d2 WHERE d2.project_id=w.project_id AND d2.gate_task_id=w.id ORDER BY d2.decided_at DESC,d2.id DESC LIMIT 1)
     LEFT JOIN users u ON u.id=d.decided_by
     WHERE w.project_id=? AND w.task_type='gate' ORDER BY w.sort_order`).bind(projectId).all();
-  const gates=(rows.results??[]).map((row:any)=>({...row,gateCode:normalizeGateCode(row.gateCode)}));
+  const refs=readReferences((project as {snapshot:string}).snapshot);
+  const activities=Object.keys(refs).length?await readGateActivities(context.companyId,projectId):[];
+  const gates=(rows.results??[]).map((row:any)=>({...row,gateCode:normalizeGateCode(row.gateCode),
+    ...reviewScope(refs,activities,row.taskId)?.counts}));
   const stale=gates.filter((gate:any)=>gateCompleted(gate.decision)&&(gate.status!=="completed"||Number(gate.progress)!==100));
   if(stale.length){
     const now=Math.floor(Date.now()/1000);
@@ -50,7 +55,10 @@ export async function POST(request:Request,{params}:{params:Promise<{projectId:s
   if(!gate)return Response.json({error:"Gate Task를 찾을 수 없습니다."},{status:404});
   const incomplete=await db.prepare("SELECT wbs_code AS wbsCode,name FROM wbs_tasks WHERE project_id=? AND parent_id=? AND id<>? AND kind<>'summary' AND status<>'completed' ORDER BY sort_order").bind(projectId,gate.parentId,gate.id).all();
   const missing=await db.prepare(`SELECT d.name,w.wbs_code AS wbsCode FROM deliverables d JOIN wbs_tasks w ON w.id=d.task_id WHERE d.project_id=? AND w.parent_id=? AND d.required=1 AND d.status NOT IN ('approved','completed') ORDER BY w.sort_order,d.created_at`).bind(projectId,gate.parentId).all();
-  const incompleteTasks=incomplete.results??[],missingDeliverables=missing.results??[];
+  const project=await db.prepare("SELECT template_snapshot AS snapshot FROM projects WHERE id=? AND company_id=?").bind(projectId,context.companyId).first() as {snapshot:string};
+  const refs=readReferences(project.snapshot);
+  const scope=refs[gate.id]?reviewScope(refs,await readGateActivities(context.companyId,projectId),gate.id):undefined;
+  const incompleteTasks=scope?.incompleteTasks??incomplete.results??[],missingDeliverables=scope?.missingDeliverables??missing.results??[];
   const warnings=decision==="PASS"&& (incompleteTasks.length||missingDeliverables.length)
     ? {incompleteTasks,missingDeliverables,message:`미완료 활동 ${incompleteTasks.length}건 · 필수 산출물 미충족 ${missingDeliverables.length}건을 확인하고 승인했습니다.`}
     : null;

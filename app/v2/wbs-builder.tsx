@@ -1,0 +1,170 @@
+"use client";
+import {useEffect,useMemo,useState,type DragEvent} from "react";
+import {ArrowDown,ArrowUp,Check,ChevronDown,ChevronRight,Diamond,FolderPlus,GripVertical,Link2,Plus,Search,Trash2,Unlink} from "lucide-react";
+import {applySource,arrange,blockEnd,moveBlock,place,sourceTree,type Placement,type Source,type SourceRow,type Task} from "../../lib/wbs-builder";
+import {templateTypeOf} from "../../lib/template-type";
+import {filterCollapsedWbs,useSharedWbsCollapse,WbsCollapseChevron} from "./wbs-collapse-state";
+import "./wbs-builder.css";
+
+type Project={id:string;name:string;startDate:string;code:string};
+type Template={id:string;versionId:string;version:string;status:string;name:string;code:string;definition:{templateType?:string;wbs?:SourceRow[]}};
+type Props={project:Project;projects:Project[];tasks:Task[];roles:string[];saving:boolean;notice:string;dirty:boolean;
+ onSave:()=>void;onChange:(rows:Task[])=>void;confirm:(title:string,message:string,danger?:boolean)=>Promise<boolean>};
+const mime="application/x-jsolution-wbs";
+const empty:Source={id:"",name:"",gate:false,rows:[]};
+const toggle=(set:Set<string>,key:string)=>{const next=new Set(set);if(!next.delete(key))next.add(key);return next};
+async function read(url:string,signal:AbortSignal){
+ const response=await fetch(url,{signal,cache:"no-store"});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||"불러오지 못했습니다.");
+ return data;
+}
+export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onSave,onChange,confirm}:Props){
+ const [templates,setTemplates]=useState<Template[]>([]),[kind,setKind]=useState("gate"),[choice,setChoice]=useState("");
+ const [other,setOther]=useState<Source>(empty),[error,setError]=useState(""),[loading,setLoading]=useState(false);
+ const [selected,select]=useState(""),[checked,check]=useState(new Set<string>()),[folded,fold]=useState(new Set<string>());
+ const [query,search]=useState(""),[message,say]=useState(""),[over,mark]=useState("");
+ const {collapsed,toggle:flip,collapseAll,expandAll}=useSharedWbsCollapse(tasks);
+ const current=tasks.find(t=>t.id===selected);
+ const options=kind==="existing"?projects.filter(p=>p.id!==project.id):templates.filter(t=>templateTypeOf(t.definition)===kind);
+ const picked=options.find(t=>t.id===choice)??options[0];
+ const existing=kind==="existing"?picked?.id:undefined;
+ const template=picked&&"definition" in picked?picked:undefined;
+ useEffect(()=>{
+   const ctrl=new AbortController();
+   setError("");setLoading(true);
+   if(kind==="existing"&&!existing){setLoading(false);return}
+   read(existing?"/api/projects/"+existing+"/wbs":"/api/templates",ctrl.signal).then(data=>{
+     if(ctrl.signal.aborted)return;
+     if(existing)setOther({id:existing,name:data.project.name,gate:false,rows:data.tasks});
+     else setTemplates((data.templates as Template[]).filter(t=>t.status==="active"));
+   }).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)}).finally(()=>{if(!ctrl.signal.aborted)setLoading(false)});
+   return ()=>ctrl.abort();
+ },[existing,kind]);
+ const source=useMemo<Source>(()=>template?{id:template.versionId,name:template.name,gate:kind==="gate",rows:template.definition.wbs??[]}:existing&&other.id===existing?other:empty,[template,kind,existing,other]);
+ const tree=useMemo(()=>sourceTree(source),[source]);
+ const assigned=new Map<string,Task>();
+ for(const row of tasks)for(const r of row.refs??[])if(r.source===source.id)assigned.set(r.item,row);
+ const reset=(id:string)=>{setChoice(id);check(new Set());fold(new Set());search("");say("");setOther(empty)};
+ const block=(i:number)=>tree.slice(i,blockEnd(tree,i)).map(t=>t.id);
+ const choose=(i:number,enabled:boolean)=>{
+   const next=new Set(checked);
+   for(const id of block(i))if(enabled)next.add(id);else next.delete(id);
+   check(next);
+ };
+ function update(fn:()=>Task[],msg:string){
+   if(saving)return;
+   try{const rows=fn();onChange(rows);say(msg);return true}catch(e){say((e as Error).message);return false}
+ }
+ function insert(keys:Set<string>,id:string,where:Placement|"link"){
+   if(update(()=>applySource(tasks,source,keys,id,where,project.startDate,roles),where==="link"?"기존 업무를 연결했습니다.":"선택한 업무를 삽입했습니다.")){
+     check(new Set());if(where==="inside"&&collapsed.has(id))flip(id);
+   }
+ }
+ const position:Placement=!current?"end":current.kind==="summary"?"inside":"after";
+ function add(group:boolean){
+   const make=(name:string,level:number,summary:boolean):Task=>({id:crypto.randomUUID(),draft:true,name,level,kind:summary?"summary":"task",wbsCode:"",sortOrder:0,taskType:"normal",durationDays:summary?0:1,plannedStart:summary?undefined:project.startDate,progress:0,status:"planned",deliverables:[],completionCriteria:summary?"CHILD_COMPLETE":"PROGRESS"});
+   const items=group?[make("새 그룹",1,true),make("새 업무",2,false)]:[make("새 업무",1,false)];
+   if(update(()=>place(tasks,items,selected,position),"추가한 이름을 더블클릭해 수정하세요.")){
+     if(collapsed.has(selected))flip(selected);select(items[0].id);
+   }
+ }
+ async function remove(){
+   if(!current)return;
+   const i=tasks.indexOf(current),end=blockEnd(tasks,i);
+   if(!await confirm("WBS 삭제",current.name+" 포함 "+(end-i)+"개 항목을 삭제할까요?",true))return;
+   if(update(()=>arrange([...tasks.slice(0,i),...tasks.slice(end)]),"선택한 항목을 삭제했습니다."))select("");
+ }
+ function shift(dir:number){
+   if(!current)return;
+   const siblings=tasks.filter(t=>(t.parentId||"")===(current.parentId||""));
+   const target=siblings[siblings.indexOf(current)+dir];
+   if(target)update(()=>moveBlock(tasks,selected,target.id,dir<0?"before":"after"),"순서를 변경했습니다.");
+ }
+ function zone(e:DragEvent,t:Task){
+   const box=e.currentTarget.getBoundingClientRect(),y=(e.clientY-box.top)/box.height;
+   if(y<.25)return "before";
+   if(y>.75)return "after";
+   if(t.kind==="summary")return "inside";
+   return source.gate&&e.dataTransfer.types.includes(mime+"-source")?"link":"after";
+ }
+ function drop(e:DragEvent,id:string,where:Placement|"link"){
+   e.preventDefault();mark("");
+   const move=e.dataTransfer.getData(mime);
+   if(move&&where!=="link")update(()=>moveBlock(tasks,move,id,where),"위치를 변경했습니다.");
+   else{
+     const key=e.dataTransfer.getData(mime+"-source"),index=tree.findIndex(t=>t.id===key);
+     if(index>=0)insert(checked.has(key)?checked:new Set(block(index)),id,where);
+   }
+ }
+ const [editing,edit]=useState("");
+ const needle=query.trim().toLowerCase();
+ const visible=new Set<string>();
+ for(let i=tree.length-1;i>=0;i--){
+   const t=tree[i];
+   if(needle&&(t.name+" "+(t.wbsCode||t.id)).toLowerCase().includes(needle))visible.add(t.id);
+   if(visible.has(t.id)&&t.parent)visible.add(t.parent);
+ }
+ const hidden=new Set<string>();
+ return <div className="wv2-builder" inert={saving}>
+  <section aria-label="현재 WBS">
+   <header><div><small>CURRENT WBS</small><strong>{project.name}</strong></div>
+    <button className="primary" onClick={onSave} disabled={saving}><Check size={18}/>{saving?"저장 중":"변경 저장"}</button></header>
+   <div className="builder-tools">
+    <button onClick={()=>add(false)}><Plus size={18}/>업무</button><button onClick={()=>add(true)}><FolderPlus size={18}/>그룹</button>
+    <button disabled={!current} title="위로" onClick={()=>shift(-1)}><ArrowUp size={18}/></button>
+    <button disabled={!current} title="아래로" onClick={()=>shift(1)}><ArrowDown size={18}/></button>
+    <button disabled={!current} title="선택 삭제" onClick={remove}><Trash2 size={18}/></button>
+    <button onClick={collapseAll}>모두 접기</button><button onClick={expandAll}>모두 펼치기</button>
+   </div>
+   <div className="builder-scroll">
+    {filterCollapsedWbs(tasks,collapsed).map(t=><div key={t.id} className="builder-row" data-active={t.id===selected} data-drop={over.startsWith(t.id+"/")?over.split("/")[1]:""}
+     style={{paddingInlineStart:8+18*(t.level-1)}} onClick={()=>select(t.id===selected?"":t.id)}
+     draggable={!saving&&editing!==t.id} onDragStart={e=>{e.dataTransfer.setData(mime,t.id);e.dataTransfer.effectAllowed="move"}} onDragEnd={()=>mark("")}
+     onDragOver={e=>{e.preventDefault();mark(t.id+"/"+zone(e,t))}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,t.id,zone(e,t))}>
+     <GripVertical size={18}/>
+     {t.kind==="summary"?<button title="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:t.taskType==="gate"?<Diamond className="builder-gate" size={18}/>:<span className="builder-dot"/>}
+     <b>{t.wbsCode}</b>
+     {editing===t.id?<input autoFocus aria-label="업무명" defaultValue={t.name} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=t.name;edit("")}}} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==t.name)onChange(tasks.map(v=>v.id===t.id?{...v,name}:v));edit("")}}/>:
+       <span className="builder-name" title={t.name} onDoubleClick={()=>edit(t.id)}>{t.name}</span>}
+     {t.refs?.map(r=>r.mode==="link"?<button key={r.source+":"+r.item} title={r.title+" 연결 해제"} onClick={e=>{e.stopPropagation();onChange(tasks.map(a=>a===t?{...a,refs:a.refs?.filter(v=>v!==r)}:a))}}><Unlink size={18}/>연결 해제</button>:<small key={r.item} title={r.title}>삽입</small>)}
+     <small>{t.kind==="summary"?"그룹":t.taskType==="gate"?"Gate":t.assigneeName}</small>
+    </div>)}
+    <div className="builder-end" data-drop={over==="end"?"inside":""} onClick={()=>select("")} onDragOver={e=>{e.preventDefault();mark("end")}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,"","end")}>{tasks.length?"맨 끝에 추가":"오른쪽에서 업무를 끌어오거나 새 그룹을 추가하세요."}</div>
+   </div>
+   <footer role="status">{notice||message||(current?current.name+" · "+(position==="inside"?"그룹 안에 삽입":"아래에 삽입"):"행 사이에 삽입 · 그룹에 놓으면 하위 추가")}<b>{dirty?"저장 전":tasks.length+"개 항목"}</b></footer>
+  </section>
+  <section aria-label="참조 WBS">
+   <header><div><small>REFERENCE WBS · READ ONLY</small><strong>다른 WBS에서 가져오기</strong></div></header>
+   <div className="builder-tools">
+    <select aria-label="가져올 유형" value={kind} onChange={e=>{setKind(e.target.value);reset("")}}>
+     <option value="gate">Gate 프로세스</option><option value="project">일반 프로젝트 템플릿</option><option value="existing">기존 프로젝트</option>
+    </select>
+    <select aria-label="참조 선택" value={picked?.id??""} onChange={e=>reset(e.target.value)}>
+     {!picked&&<option value="">항목 없음</option>}
+     {options.map(o=><option key={o.id} value={o.id}>{o.name} · {"version" in o?o.version:o.code}</option>)}
+    </select>
+    <label><Search size={18}/><input placeholder="업무명 · 코드 검색" value={query} onChange={e=>search(e.target.value)}/></label>
+    <button onClick={()=>check(checked.size?new Set():new Set(tree.map(t=>t.id)))}>{checked.size?"선택 해제":"전체 선택"}</button>
+   </div>
+   <div className="builder-scroll">
+    {loading||error||!tree.length?<p>{error||(loading?"불러오는 중…":"가져올 업무가 없습니다.")}</p>:tree.map((t,i)=>{
+      if(needle?!visible.has(t.id):t.parent&&(hidden.has(t.parent)||folded.has(t.parent))){hidden.add(t.id);return null}
+      const target=assigned.get(t.id);
+      return <div className="builder-row" key={t.id} style={{paddingInlineStart:10+16*(t.level-1)}} draggable={!saving}
+       onDragStart={e=>{e.dataTransfer.setData(mime+"-source",t.id);e.dataTransfer.effectAllowed="copy"}} onDragEnd={()=>mark("")}>
+       <input type="checkbox" aria-label={t.name} checked={checked.has(t.id)} onChange={e=>choose(i,e.target.checked)}/>
+       {t.summary?<button title="그룹 접기 또는 펼치기" onClick={()=>fold(toggle(folded,t.id))}>{folded.has(t.id)?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>:t.taskType==="gate"?<Diamond className="builder-gate" size={18}/>:<span className="builder-dot"/>}
+       <b>{t.wbsCode||t.id}</b><span className="builder-name" title={t.name}>{t.name}</span>
+       {target&&<small>{target.refs?.find(r=>r.source===source.id&&r.item===t.id)?.mode==="link"?"연결":"삽입"} · {target.wbsCode}</small>}
+      </div>
+    })}
+    {needle&&!visible.size&&<p>검색 결과가 없습니다.</p>}
+   </div>
+   <footer><span>{checked.size}개 선택</span>
+    {source.gate&&<button disabled={saving||checked.size!==1||current?.kind!=="task"||current.taskType==="gate"} onClick={()=>insert(checked,selected,"link")}><Link2 size={18}/>기존 업무 연결</button>}
+    <button className="primary" disabled={saving||!checked.size} onClick={()=>insert(checked,selected,position)}><Plus size={18}/>선택 삽입</button>
+   </footer>
+  </section>
+ </div>
+}
