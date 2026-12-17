@@ -31,16 +31,6 @@ const rolePlan=[
   ["DESIGN","설계","업무 수행",false,20],["DEV","개발","업무 수행",false,30],["PURCHASE","구매","업무 수행",false,40],
   ["PRODUCTION","생산","업무 수행",false,50],["QUALITY","품질","업무 수행",false,60],["SW","IT","업무 수행",false,70],
 ];
-const categoryPlan=[
-  ["PLAN_DEV","기획 > 개발계획"],["PLAN_SCHEDULE","기획 > 일정"],["PLAN_ORG","기획 > 조직"],["PLAN_MEETING","기획 > 회의"],
-  ["DEV_REQUIREMENT","개발 > 요구사항"],["DEV_SPEC","개발 > 사양"],["DEV_RESULT","개발 > 개발결과"],
-  ["DESIGN_DRAWING","설계 > 도면"],["DESIGN_BOM","설계 > BOM"],["DESIGN_CHANGE","설계 > 설계변경"],
-  ["PURCHASE_QUOTE","구매 > 견적"],["PURCHASE_VENDOR","구매 > 업체평가"],["PURCHASE_ORDER","구매 > 발주"],
-  ["QUALITY_FMEA","품질 > FMEA"],["QUALITY_INSPECTION","품질 > 검사기준"],["QUALITY_TEST","품질 > 시험결과"],["QUALITY_ISIR","품질 > ISIR"],
-  ["PRODUCTION_PROCESS","생산 > 공정계획"],["PRODUCTION_STANDARD","생산 > 작업표준"],["PRODUCTION_TRANSFER","생산 > 양산이관"],
-  ["APPROVAL_GATE","승인 > Gate"],["APPROVAL_SIGN","승인 > 승인서"],["APPROVAL_FINAL","승인 > 완료보고"],
-  ["COMMON_CONTRACT","공통 > 계약"],["COMMON_REFERENCE","공통 > 참고자료"],["COMMON_ETC","공통 > 기타"],
-];
 const completionPlan=[["PROGRESS","진척 완료"],["REQUIRED_UPLOAD","필수 등록"],["REQUIRED_APPROVAL","필수 승인"],["CHILD_COMPLETE","하위 완료"],["GATE_APPROVAL","Gate 승인"],["OWNER_CONFIRM","담당 확인"]];
 
 let data=await request("/api/system/master-data");
@@ -63,7 +53,6 @@ for(const item of userPlan){
 }
 for(const [code,name,groupName,required,sortOrder] of rolePlan){const existing=data.projectRoles.find(item=>item.code===code);const payload={entity:"projectRole",code,name,groupName,required,sortOrder,enabled:true};await mutate(existing?"PATCH":"POST",existing?{...payload,id:existing.id}:payload)}
 const enabledCodes=new Set(rolePlan.map(item=>item[0]));for(const role of data.projectRoles.filter(item=>!enabledCodes.has(item.code)&&item.enabled!==0))await mutate("PATCH",{...role,entity:"projectRole",enabled:false});
-for(const [groupCode,plan] of [["DELIVERABLE_CATEGORY",categoryPlan],["COMPLETION_CONDITION",completionPlan]])for(const [code,label] of plan){const existing=data.codes.find(item=>item.groupCode===groupCode&&item.code===code);const payload={entity:"code",groupCode,code,label,version:1,sortOrder:plan.findIndex(item=>item[0]===code)*10,enabled:true};await mutate(existing?"PATCH":"POST",existing?{...payload,id:existing.id}:payload)}
-const activeCategoryCodes=new Set(categoryPlan.map(item=>item[0]));for(const code of data.codes.filter(item=>item.groupCode==="DELIVERABLE_CATEGORY"&&!activeCategoryCodes.has(item.code)&&item.enabled!==0))await mutate("PATCH",{...code,entity:"code",enabled:false});
-console.log(`완료: J SOLUTION 데모 조직 ${organizationPlan.length}개 · 사용자 ${userPlan.length}명 · 간략 Role ${rolePlan.length}개 · 문서 분류 ${categoryPlan.length}개 · 완료 조건 ${completionPlan.length}개`);
+for(const [groupCode,plan] of [["COMPLETION_CONDITION",completionPlan]])for(const [code,label] of plan){const existing=data.codes.find(item=>item.groupCode===groupCode&&item.code===code);const payload={entity:"code",groupCode,code,label,version:1,sortOrder:plan.findIndex(item=>item[0]===code)*10,enabled:true};await mutate(existing?"PATCH":"POST",existing?{...payload,id:existing.id}:payload)}
+console.log(`완료: J SOLUTION 데모 조직 ${organizationPlan.length}개 · 사용자 ${userPlan.length}명 · 간략 Role ${rolePlan.length}개 · 완료 조건 ${completionPlan.length}개`);
 console.log("사용자 아바타는 시스템 설정 > 사용자에서 12종 중 변경할 수 있습니다.");

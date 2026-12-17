@@ -125,14 +125,14 @@
   min-width: 0;
   font-size: var(--v2-font-size-control);
 }
-.wv2-system-suite .settings-tab-panel :is(.wv2-master-table,.table,.wv2-audit-table,.cch-table,.pbs-table,.wv2-holiday-table) > header {
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-table,.deliverable-grid,.wv2-audit-table,.cch-table,.pbs-table,.wv2-holiday-table) > header {
   background: var(--v2-surface-table-header);
   color: var(--v2-color-muted);
   font-size: var(--v2-font-size-table-header);
   font-weight: var(--v2-font-weight-bold);
   padding-block: 8px;
 }
-.wv2-system-suite .settings-tab-panel :is(.wv2-master-table,.table,.wv2-audit-table,.cch-table,.pbs-table,.wv2-holiday-table) > article {
+.wv2-system-suite .settings-tab-panel :is(.wv2-master-table,.deliverable-grid,.wv2-audit-table,.cch-table,.pbs-table,.wv2-holiday-table) > article {
   font-size: var(--v2-font-size-body);
   min-height: var(--v2-wbs-row-height);
   padding-block: 8px;
