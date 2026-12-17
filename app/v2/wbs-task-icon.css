@@ -9,3 +9,19 @@ svg.wv2-task-icon {
 svg.wv2-task-icon.is-inserted {color:var(--v2-color-primary-dark);fill:#e8f6f4}
 svg.wv2-task-icon.is-linked {color:#32689b;fill:none}
 .wv2-kanban .wv2-task-icon,.wv2-calendar .wv2-task-icon {margin-inline-end:4px}
+.wv2-toolbar > button.wv2-gate-filter {white-space:nowrap;flex:none}
+.wv2-toolbar > button.wv2-gate-filter svg {color:#9a6700;fill:#fff3c4}
+.wv2-toolbar:has(> .wv2-gate-filter) {container:wbs-tools / inline-size}
+@container wbs-tools (max-width:1420px) {
+  .wv2-toolbar > label {min-width:100px;width:clamp(150px,calc(100cqi - 1180px),240px)}
+  .wv2-toolbar > label input {min-width:0}
+  .wv2-toolbar > .wv2-result-count {white-space:nowrap}
+}
+@container wbs-tools (max-width:1330px) {
+  .wv2-toolbar [aria-label="기간 배율"] + [aria-label="진척률 범례"] {display:none !important}
+}
+@container wbs-tools (max-width:1140px) {
+  .wv2-toolbar > label {width:110px}
+  .wv2-toolbar > .wv2-gate-filter span {display:none}
+  .wv2-toolbar [aria-label="진척률 범례"] {display:none !important}
+}
