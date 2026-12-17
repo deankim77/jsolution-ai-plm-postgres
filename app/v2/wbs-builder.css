@@ -52,11 +52,15 @@
 .wv2-builder :is(.builder-name,header strong,.builder-row small,.builder-row b) {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .wv2-builder .builder-name {flex:1; min-width:70px}
 .wv2-builder .builder-row button {padding:0 3px;height:var(--v2-action-height);color:var(--v2-color-primary-dark);border-color:transparent;background:transparent}
+.wv2-builder .builder-row .builder-unlink {
+  padding:0 6px; border-color:var(--v2-border-color); background:var(--v2-surface-content);
+}
+.wv2-builder .builder-row .builder-unlink:hover {border-color:var(--v2-color-primary)}
 .wv2-builder svg {flex:none}
 .wv2-builder .builder-dot {width:7px;height:7px;flex:none;border-radius:50%;background:var(--v2-color-muted);margin:0 6px}
 .wv2-builder .builder-gate {color:var(--v2-color-primary-dark);fill:var(--v2-surface-gate-template)}
-.wv2-builder [data-drop=before] {box-shadow:inset 0 2px var(--v2-color-primary)}
-.wv2-builder [data-drop=after] {box-shadow:inset 0 -2px var(--v2-color-primary)}
+.wv2-builder [data-drop=before] {box-shadow:inset 0 4px var(--v2-color-primary)}
+.wv2-builder [data-drop=after] {box-shadow:inset 0 -4px var(--v2-color-primary)}
 .wv2-builder :is([data-drop=inside],[data-drop=link]) {outline:2px solid var(--v2-color-primary);outline-offset:-2px}
 .wv2-builder [data-drop=link]::after {content:"연결";color:var(--v2-color-primary-dark)}
 .wv2-builder .builder-end,.wv2-builder .builder-scroll p {text-align:center;padding:24px 8px;color:var(--v2-color-muted)}
