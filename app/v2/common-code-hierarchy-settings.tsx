@@ -1,5 +1,6 @@
 "use client";
 
+import {SettingsTabHeader} from "./settings-tab-header";
 import {useColumnFilters,V2FilterHeader} from "./use-column-filters";
 import {useEffect,useMemo,useState,type FormEvent} from "react";
 import {ChevronRight,Plus,Search,Settings2,ShieldCheck,Trash2} from "lucide-react";
@@ -135,8 +136,8 @@ export function CommonCodeSettings({onMasterDataChanged}:{onMasterDataChanged?:(
 
   const isSystem=Boolean(selected?.systemControlled);
   const addLabel=selected?.kind==="partner"?"거래처 추가":selected?.kind==="projectType"?"프로젝트 유형 추가":selected?.kind==="projectRole"?"프로젝트 Role 추가":selected?.kind==="projectCost"?`${COST_NAMES[activeCostGroup]} 항목 추가`:"코드 추가";
-  return <section className="cch-shell">
-    <header className="cch-head"><div className="wv2-settings-heading"><h2>공통코드 관리</h2><small>(MASTER DATA · COMMON CODE)</small><p>좌측은 기준정보 1레벨만 표시하고, 세부 계층은 우측에서 관리합니다.</p></div></header>
+  return <section className="cch-shell settings-tab-panel">
+    <SettingsTabHeader section="code" title="공통코드 관리" caption="MASTER DATA · COMMON CODE" description="좌측은 기준정보 1레벨만 표시하고, 세부 계층은 우측에서 관리합니다."></SettingsTabHeader>
     {notice&&!editing&&<p className="wv2-module-notice">{notice}</p>}
     <div className="cch-layout">
       <aside className="cch-groups" aria-label="기준정보 분류"><div>{groups.map(group=><button key={group.groupCode} className={selectedGroup===group.groupCode?"active":""} onClick={()=>{setSelectedGroup(group.groupCode);setSelectedLevel2("");setQuery("");setStatusFilter("all");closePanel()}}><span><b>{group.label}</b><small>{group.groupCode}</small></span><em>{group.systemControlled?"조회":`${group.active}/${group.total}`}</em><ChevronRight size={18}/></button>)}</div></aside>

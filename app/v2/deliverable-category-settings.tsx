@@ -1,5 +1,6 @@
 "use client";
 
+import {SettingsTabHeader} from "./settings-tab-header";
 import {useColumnFilters,V2FilterHeader} from "./use-column-filters";
 import {FileStack,Plus,Search,Trash2} from "lucide-react";
 import {useEffect,useMemo,useState,type FormEvent} from "react";
@@ -26,8 +27,8 @@ export function DeliverableCategorySettings(){
   const save=async(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();if(!editing)return;if(!editing.code.trim()||!editing.level1.trim()||!editing.level2.trim()||!editing.level3.trim()){setNotice("코드와 1·2·3레벨을 모두 선택·입력해 주세요.");return}const label=[editing.level1,editing.level2,editing.level3].join(" > ");const payload={id:editing.id,entity:"code",code:editing.code.trim().toUpperCase(),groupCode:"DELIVERABLE_STANDARD",label,version:editing.version||1,sortOrder:Number(editing.sortOrder||0),enabled:editing.enabled};const response=await fetch("/api/system/master-data",{method:editing.id?"PATCH":"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok){setNotice(result.error||"저장하지 못했습니다.");return}setEditing(null);void load()};
   const remove=async(row:Row)=>{if(!window.confirm(`'${splitLabel(row.label).level3||row.code}' 산출물을 삭제할까요?`))return;const response=await fetch("/api/system/master-data",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({entity:"code",id:row.id})});const result=await response.json();if(!response.ok){setNotice(result.error||"사용 중인 항목은 삭제할 수 없습니다.");return}void load()};
 
-  return <section className="wv2-deliverable-category-settings">
-    <header><div className="wv2-settings-heading"><h2>산출물 카테고리 관리</h2><small>(DELIVERABLE MASTER)</small><p>업무영역과 문서분류를 선택하고, 실제 표준 산출물은 3레벨 산출물명으로 관리합니다.</p></div><button className="primary" onClick={()=>begin()}><Plus size={18}/>산출물 추가</button></header>
+  return <section className="wv2-deliverable-category-settings settings-tab-panel">
+    <SettingsTabHeader section="deliverableCategory" title="산출물 카테고리 관리" caption="DELIVERABLE MASTER" description="업무영역과 문서분류를 선택하고, 실제 표준 산출물은 3레벨 산출물명으로 관리합니다."><button className="primary" onClick={()=>begin()}><Plus size={18}/>산출물 추가</button></SettingsTabHeader>
     <div className="toolbar"><label><Search size={18}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="산출물명 · 문서분류 · 업무영역 · 코드 검색"/></label><select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option value="all">전체 상태</option><option value="active">사용</option><option value="inactive">사용 안 함</option></select><span>{visible.length}개 항목</span></div>
     {notice&&!editing&&<p className="notice">{notice}</p>}
     {loading?<div className="empty"><b>산출물 카테고리를 불러오는 중…</b></div>:<div className="table"><V2FilterHeader><span>산출물명</span>{columnFilters.heading("level2")}{columnFilters.heading("level1")}<span>코드</span>{columnFilters.heading("status")}<span/></V2FilterHeader>{visible.map(row=><article key={row.id}><button onClick={()=>begin(row)}><b>{row.level3}</b></button><span>{row.level2}</span><span>{row.level1}</span><code>{row.code}</code><i className={row.enabled===0||row.enabled===false?"off":"on"}>{row.enabled===0||row.enabled===false?"사용 안 함":"사용"}</i><div><button onClick={()=>begin(row)}>수정</button><button className="danger" onClick={()=>void remove(row)}><Trash2 size={18}/></button></div></article>)}{!visible.length&&<div className="empty"><FileStack size={28}/><b>등록된 산출물 카테고리가 없습니다.</b></div>}</div>}

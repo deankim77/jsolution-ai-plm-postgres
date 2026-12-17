@@ -1,5 +1,6 @@
 "use client";
 
+import {SettingsTabHeader} from "./settings-tab-header";
 import {useEffect,useState,type FormEvent} from "react";
 import {Plus,RefreshCw,Settings,Trash2,X} from "lucide-react";
 import "./part-bom-settings-workspace.css";
@@ -18,8 +19,8 @@ export function PartBomSettingsWorkspace(){
   const remove=async(row:Category)=>{if(!window.confirm(`'${row.name}' 부품 유형을 삭제할까요?\n사용 중이면 삭제 대신 사용 안 함으로 변경됩니다.`))return;const response=await fetch("/api/product-data/settings",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({id:row.id})});const result=await response.json();if(!response.ok){setNotice(result.error||"부품 유형을 삭제하지 못했습니다.");return}await load();setNotice(result.deactivated?"사용 중인 유형이라 사용 안 함으로 변경했습니다.":"부품 유형을 삭제했습니다.")};
   const saveNumber=async()=>{setSavingNumber(true);try{const response=await fetch("/api/product-data/settings",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({entity:"number-setting",...data.numberSetting})});const result=await response.json();if(!response.ok)throw new Error(result.error||"품번 설정을 저장하지 못했습니다.");await load();setNotice("품번 채번 설정을 저장했습니다.")}catch(reason){setNotice(reason instanceof Error?reason.message:"품번 설정을 저장하지 못했습니다.")}finally{setSavingNumber(false)}};
   const number=data.numberSetting;const preview=`${number.prefix}${number.separator}${String(Math.max(1,number.nextSequence||1)).padStart(Math.max(3,number.digits||6),"0")}`;
-  return <section className="pbs-settings">
-    <header><div className="wv2-settings-heading"><h2>PART · BOM 기준정보</h2><small>(PART / BOM MASTER DATA)</small><p>부품 유형과 회사 공통 품번 채번 규칙을 관리합니다.</p></div><button onClick={()=>void load()} disabled={loading}><RefreshCw size={18}/>{loading?"불러오는 중":"새로고침"}</button></header>
+  return <section className="pbs-settings settings-tab-panel">
+    <SettingsTabHeader section="partBom" title="PART · BOM 기준정보" caption="PART / BOM MASTER DATA" description="부품 유형과 회사 공통 품번 채번 규칙을 관리합니다."><button onClick={()=>void load()} disabled={loading}><RefreshCw size={18}/>{loading?"불러오는 중":"새로고침"}</button></SettingsTabHeader>
     {notice&&<p className="pbs-notice">{notice}</p>}
     <div className="pbs-grid">
       <section className="pbs-card"><header><div className="wv2-settings-heading"><h3>부품 유형</h3><small>(REFERENCE DATA)</small><p>PART 생성 시 참조정보로 선택합니다. BOM 구조와 Item Role에는 영향을 주지 않습니다.</p></div><button className="primary" onClick={()=>setEditing({code:"",name:"",isActive:1,sortOrder:data.categories.length})}><Plus size={18}/>부품 유형 추가</button></header><div className="pbs-table"><header><span>코드</span><span>이름</span><span>정렬</span><span>상태</span><span/></header>{data.categories.map(row=><article key={row.id}><b>{row.code}</b><span>{row.name}</span><span>{row.sortOrder}</span><i className={row.isActive?"active":"inactive"}>{row.isActive?"사용":"사용 안 함"}</i><div><button onClick={()=>setEditing({...row})}>수정</button><button className="danger" onClick={()=>void remove(row)}><Trash2 size={18}/></button></div></article>)}</div></section>
