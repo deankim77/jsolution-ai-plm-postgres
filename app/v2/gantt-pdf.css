@@ -1,0 +1,40 @@
+.wv2 dialog.gantt-pdf {
+  width: min(1220px, 95vw);
+  height: 92dvh;
+  max-height: 96dvh;
+  border: 1px solid var(--line);
+  border-radius: var(--v2-radius-md);
+  padding: 0;
+  margin: auto;
+  color: var(--ink);
+  background: var(--v2-surface-content);
+  font: inherit;
+}
+.wv2 .gantt-pdf[open] {display:grid; grid-template-rows:auto auto minmax(120px,1fr) auto}
+.gantt-pdf::backdrop {background:rgb(12 34 52 / 38%)}
+.wv2 .gantt-pdf > :is(header, footer, div) {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px 14px;
+  padding:10px 16px;
+  border-bottom:1px solid var(--line);
+}
+.wv2 .gantt-pdf header strong {font-size:var(--v2-font-size-section-title); margin-right:auto}
+.wv2 .gantt-pdf iframe {width:100%; height:100%; border:0; min-width:0}
+.wv2 .gantt-pdf label {display:inline-flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap}
+.wv2 .gantt-pdf input[type=checkbox] {accent-color:var(--teal); height:16px; width:16px; margin:0}
+.wv2 .gantt-pdf :is(select,input[type=date],button) {
+  display:inline-flex;
+  align-items:center;
+  min-height:var(--v2-control-height);
+  border-radius:var(--v2-radius-sm);
+  border:1px solid var(--line);
+  background:white;
+  padding:0 9px;
+  color:var(--ink);
+  font:inherit;
+}
+.wv2 .gantt-pdf footer span:first-child {margin-right:auto; font-weight:700}
+.wv2 .gantt-pdf footer button {background:var(--teal); color:white; font-weight:700}
+.wv2 .gantt-pdf footer button:disabled {opacity:.5;cursor:default}
