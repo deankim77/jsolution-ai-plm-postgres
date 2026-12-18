@@ -1,5 +1,5 @@
 "use client";
-import {GanttConnector} from "./gantt-connector";
+import {GanttConnector,dependencyGutter} from "./gantt-connector";
 
 import {useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
@@ -101,12 +101,21 @@ function Report(p:Props & {close:()=>void}) {
   const printHeight=single?height*mmPerUnit-1:paper==="A4"?209:296;
   const left=26, right=width-26, top=108, bottom=height-40;
   const split=(paper==="A4"?325:435)+(options.owner?90:0)+(options.progress?52:0);
-  const timeline=right-split-16;
-  const x=(d:number)=>split+8+timeline*(Math.max(first,Math.min(last+1,d))-first)/(last-first+1);
-  const ticks=valid?labels(first,last,timeline):[];
-  const today=localCalendarDate();
   const byCode=new Map<string,number>();
   rows.forEach((t,i)=>{byCode.set(t.id,i);byCode.set(t.wbsCode,i)});
+  const links=rows.map(t=>{
+    const from=t.predecessorCode?byCode.get(t.predecessorCode):undefined;
+    if(from===undefined||!intersects(t)||!intersects(rows[from]))return;
+    const critical=!!(network?.get(t.id)?.critical&&network.get(rows[from].id)?.critical);
+    if(options.dependencies||critical)return {from,critical};
+  });
+  const gutter=dependencyGutter(links.flatMap((link,to)=>
+    link&&Math.floor(link.from/perPage)===Math.floor(to/perPage)?[{from:link.from,to}]:[]
+  ),32,top);
+  const timeline=right-split-16-gutter.width;
+  const x=(d:number)=>split+gutter.width+8+timeline*(Math.max(first,Math.min(last+1,d))-first)/(last-first+1);
+  const ticks=valid?labels(first,last,timeline):[];
+  const today=localCalendarDate();
   const legend:[string,string][]=[["계획","#bbddd9"],["정상 실적",teal],["지연 실적",orange],["Gate","#e7a420"]];
   if(options.baseline)legend.push(["Baseline","#83929d"]);
   if(options.critical)legend.push([criticalChildren.size&&scope!=="gates"?"Critical Path · CP는 그룹 내 임계 경로 업무 수":"Critical Path",pink]);
@@ -208,17 +217,16 @@ function Report(p:Props & {close:()=>void}) {
             </g>;
           })}
           {(options.dependencies||options.critical)&&slice.map((t,i)=>{
-            const n=t.predecessorCode?byCode.get(t.predecessorCode):undefined;
-            if(n===undefined||!intersects(t)||!intersects(rows[n]))return null;
+            const link=links[offset+i];
+            if(!link)return null;
+            const {from:n,critical}=link;
             const prev=rows[n], a=x(prev.taskType==="gate"?day(prev.plannedStart):day(prev.plannedEnd??prev.plannedStart)+1);
-            const critical=network?.get(t.id)?.critical&&network.get(prev.id)?.critical;
-            if(!options.dependencies&&!critical)return null;
             const b=x(day(t.plannedStart)), y=top+i*32+16;
             if(n<offset||n>=offset+slice.length)return <text key={i} x={b>right-65?b-9:b+9} y={y-7} textAnchor={b>right-65?"end":"start"} fill={critical?pink:"#536e7b"} fontSize="10">↳ p.{Math.floor(n/perPage)+1}</text>;
             const py=top+(n-offset)*32+16;
             const direction=y>py?1:-1;
             return <GanttConnector key={i} x1={a} y1={py+direction*6} x2={b} y2={y-direction*7}
-              critical={!!critical} normalColor="#768996"/>;
+              route={gutter.route(n,offset+i,split,offset)} critical={critical} normalColor="#768996"/>;
           })}
           {day(today)>=first&&day(today)<=last&&<path d={`M${x(day(today))} ${top}V${floor}`} stroke="#d05252" strokeDasharray="4 3"/>}
           <path d={`M${left} ${bottom}H${right}`} stroke={line}/>
