@@ -167,3 +167,60 @@
   }
   .cch-detail > .cch-table > header {top: calc(var(--v2-control-height) + 12px)}
 }
+
+/* WBS tabs live inside the canvas, separate from standalone workspaces. */
+.wv2-canvas > .wv2-issue-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.wv2-canvas > .wv2-issue-workspace > .wv2-module-head {
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.wv2-canvas .wv2-issue-workspace .wv2-module-summary {
+  flex: 1 1 520px;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px,100%),1fr));
+}
+.wv2-canvas .wv2-issue-workspace .wv2-module-summary article {padding: 8px 12px}
+.wv2-canvas .wv2-issue-workspace .wv2-module-head > button {margin-left: auto}
+.wv2-canvas .wv2-issue-workspace > .wv2-module-toolbar {flex: none}
+.wv2-canvas .wv2-issue-workspace > .wv2-issue-table {
+  min-height: calc(3 * var(--v2-wbs-row-height));
+  overflow: auto;
+  scroll-padding-block-start: calc(2 * var(--v2-wbs-row-height));
+}
+.wv2-canvas .wv2-issue-table > header {position: sticky; top: 0; z-index: 2}
+
+.wv2-canvas > .wv2-kanban {
+  height: 100%;
+  box-sizing: border-box;
+  grid-template-rows: minmax(0,1fr);
+}
+.wv2-canvas > .wv2-kanban > section {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scroll-padding-top: 42px;
+}
+.wv2-canvas .wv2-kanban > section > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: inherit;
+}
+.wv2-kanban-links {
+  display: block;
+  color: var(--teal-dark);
+  font-size: var(--v2-font-size-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
