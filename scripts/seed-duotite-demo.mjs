@@ -66,7 +66,7 @@ export async function installDuotite(db,email,apply=false) {
     let sort=0;
     for(const [role,title] of Object.entries(roles))await insert("project_roles",{id:randomUUID(),project_id:project,code:role,name:title,sort_order:++sort,...audit});
     const baseline= randomUUID();
-    await insert("project_baselines",{id:baseline,project_id:project,version:1,name:"[시연] 프로젝트 시작 Baseline v1",captured_at:now,captured_by:user,is_active:1});
+    await insert("project_baselines",{id:baseline,project_id:project,version:1,name:"프로젝트 시작 Baseline v1",captured_at:now,captured_by:user,is_active:1});
     sort=0;
     for(const {row:r,start,end,progress,status} of plan.rows){
       const id=ids.get(r.id),summary=r.kind==="summary",gate=r.taskType==="gate";

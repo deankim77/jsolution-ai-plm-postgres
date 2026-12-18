@@ -1,6 +1,6 @@
 // Fictional internal reviews only. No agency decisions or real clinical data.
 export const code="DUOTITE-HIFU-DEMO";
-export const name="[시연] DUOTITE 차세대 HIFU 의료기기 개발";
+export const name="DUOTITE 차세대 HIFU 의료기기 개발";
 export const description="가상 제품개발 및 국내·미국 병행 인허가 시연입니다. PASS는 내부 검토 실적이며 실제 제품의 허가나 FDA 결정을 뜻하지 않습니다. 미국은 510(k) 적용을 가정합니다.";
 export const roles={PROJECT_PM:"프로젝트 관리자",RD:"제품개발",QA:"품질·검증",RA_KR:"국내 인허가",RA_US:"미국 인허가",ME:"생산기술"};
 const phases=[
