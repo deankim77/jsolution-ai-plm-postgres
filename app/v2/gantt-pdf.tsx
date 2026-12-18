@@ -1,4 +1,5 @@
 "use client";
+import {GanttConnector} from "./gantt-connector";
 
 import {useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
@@ -89,8 +90,15 @@ function Report(p:Props & {close:()=>void}) {
       }
     }
   }
-  const width=paper==="A4"?1120:1580, height=paper==="A4"?790:1116;
-  const perPage=Math.floor((height-164)/32), count=Math.ceil(rows.length/perPage);
+  const single=paper==="single";
+  const width=paper==="A4"?1120:1580;
+  const height=single?164+32*rows.length:paper==="A4"?790:1116;
+  const perPage=single?Math.max(1,rows.length):Math.floor((height-164)/32);
+  const count=Math.ceil(rows.length/perPage);
+  // Preserve A3 width and row spacing, scaling both axes for very long schedules.
+  const mmPerUnit=Math.min(420/width,5000/height);
+  const pageSize=single?`${width*mmPerUnit}mm ${height*mmPerUnit}mm`:`${paper} landscape`;
+  const printHeight=single?height*mmPerUnit-1:paper==="A4"?209:296;
   const left=26, right=width-26, top=108, bottom=height-40;
   const split=(paper==="A4"?325:435)+(options.owner?90:0)+(options.progress?52:0);
   const timeline=right-split-16;
@@ -120,7 +128,7 @@ function Report(p:Props & {close:()=>void}) {
   return <dialog onKeyDown={e=>{if(e.key==="Escape")e.stopPropagation()}} ref={dialog} className="gantt-pdf" aria-label="간트 PDF 저장" onCancel={e=>{e.preventDefault();p.close()}}>
     <header><strong>간트 PDF 저장</strong><button type="button" aria-label="닫기" onClick={p.close}><X size={18}/></button></header>
     <div className="gantt-pdf-settings">
-      <select aria-label="용지" value={paper} onChange={e=>setPaper(e.target.value)}><option value="A4">A4 가로</option><option value="A3">A3 가로</option></select>
+      <select aria-label="용지" value={paper} onChange={e=>setPaper(e.target.value)}><option value="A4">A4 가로</option><option value="A3">A3 가로</option><option value="single">전체 차트 1페이지</option></select>
       <select aria-label="출력 범위" value={scope} onChange={e=>setScope(e.target.value as keyof typeof scopes)}>
         {Object.entries(scopes).map(([key,label])=><option key={key} value={key}>{label}</option>)}
       </select>
@@ -136,12 +144,12 @@ function Report(p:Props & {close:()=>void}) {
     {doc&&createPortal(<>
 
       <style>{`
-        @page {size: ${paper} landscape; margin: 0}
+        @page {size: ${pageSize}; margin: 0}
         body {margin:0; background:#e9eff2; padding:12px; font:12px "Malgun Gothic","Noto Sans CJK KR",sans-serif}
         svg {display:block; width:100%; background:white; margin:0 auto 12px; break-inside:avoid}
         @media print {
           body {padding:0; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact}
-          svg {margin:0; height:${paper==="A4"?209:296}mm; break-after:page}
+          svg {margin:0; height:${printHeight}mm; break-after:page}
           svg:last-of-type {break-after:auto}
         }
       `}</style>
@@ -208,8 +216,9 @@ function Report(p:Props & {close:()=>void}) {
             const b=x(day(t.plannedStart)), y=top+i*32+16;
             if(n<offset||n>=offset+slice.length)return <text key={i} x={b>right-65?b-9:b+9} y={y-7} textAnchor={b>right-65?"end":"start"} fill={critical?pink:"#536e7b"} fontSize="10">↳ p.{Math.floor(n/perPage)+1}</text>;
             const py=top+(n-offset)*32+16;
-            const mid=py+(y>py?15:-15);
-            return <path key={i} d={`M${a} ${py}V${mid}H${b}V${y+(y>py?-7:7)}`} stroke={critical?pink:"#768996"} strokeWidth={critical?2:1} fill="none"/>;
+            const direction=y>py?1:-1;
+            return <GanttConnector key={i} x1={a} y1={py+direction*6} x2={b} y2={y-direction*7}
+              critical={!!critical} normalColor="#768996"/>;
           })}
           {day(today)>=first&&day(today)<=last&&<path d={`M${x(day(today))} ${top}V${floor}`} stroke="#d05252" strokeDasharray="4 3"/>}
           <path d={`M${left} ${bottom}H${right}`} stroke={line}/>
