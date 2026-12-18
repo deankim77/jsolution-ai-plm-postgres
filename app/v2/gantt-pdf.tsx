@@ -72,6 +72,23 @@ function Report(p:Props & {close:()=>void}) {
   const valid=Number.isFinite(first)&&Number.isFinite(last)&&first<=last;
   const intersects=(t?:{plannedStart?:string;plannedEnd?:string})=>!!t&&day(t.plannedStart)<=last&&day(t.plannedEnd??t.plannedStart)>=first;
   const rows=valid?source.filter(t=>!custom||intersects(t)||(options.baseline&&intersects(baseline.get(t.id)))):[];
+  // The network contains leaves only. Keep each critical interval distinct on summary rows.
+  const criticalChildren=new Map<string,ScheduleTask[]>();
+  if(network&&valid){
+    const parents:ScheduleTask[]=[];
+    for(const task of p.all){
+      while(parents.length&&parents[parents.length-1].level>=task.level)parents.pop();
+      if(task.kind==="summary"){
+        parents.push(task);
+      }else if(network.get(task.id)?.critical&&intersects(task)){
+        for(const parent of parents){
+          const children=criticalChildren.get(parent.id)??[];
+          children.push(task);
+          criticalChildren.set(parent.id,children);
+        }
+      }
+    }
+  }
   const width=paper==="A4"?1120:1580, height=paper==="A4"?790:1116;
   const perPage=Math.floor((height-164)/32), count=Math.ceil(rows.length/perPage);
   const left=26, right=width-26, top=108, bottom=height-40;
@@ -84,7 +101,7 @@ function Report(p:Props & {close:()=>void}) {
   rows.forEach((t,i)=>{byCode.set(t.id,i);byCode.set(t.wbsCode,i)});
   const legend:[string,string][]=[["계획","#bbddd9"],["정상 실적",teal],["지연 실적",orange],["Gate","#e7a420"]];
   if(options.baseline)legend.push(["Baseline","#83929d"]);
-  if(options.critical)legend.push(["Critical Path",pink]);
+  if(options.critical)legend.push([criticalChildren.size&&scope!=="gates"?"Critical Path · CP는 그룹 내 임계 경로 업무 수":"Critical Path",pink]);
   const title=p.project.code+" 간트 "+today;
   useEffect(()=>{if(doc)doc.title=title},[doc,title]);
   const context=useMemo(()=>typeof OffscreenCanvas==="undefined"?null:new OffscreenCanvas(1,1).getContext("2d"),[]);
@@ -155,22 +172,28 @@ function Report(p:Props & {close:()=>void}) {
             const gate=t.taskType==="gate",group=t.kind==="summary";
             const late=t.status!=="completed"&&t.progress<100&&to<day(today);
             const critical=network?.get(t.id)?.critical;
+            const intervals=criticalChildren.get(t.id);
             const color=critical?pink:late?orange:group?"#096d68":teal;
             const base=baseline.get(t.id);
             const labelX=left+8+Math.min(4,Math.max(0,t.level-1))*10;
             const nameEnd=split-(options.owner?90:0)-(options.progress?52:0);
-            const lines=wrap(t.wbsCode+"  "+p.titleFor(t),nameEnd-labelX-12);
+            const lines=wrap((intervals?"[CP "+intervals.length+"] ":"")+t.wbsCode+"  "+p.titleFor(t),nameEnd-labelX-12);
             const pct=Math.max(0,Math.min(100,t.progress||0));
             const bar=Math.max(3,x(to+1)-x(from));
             return <g key={t.id}>
               {group&&<rect x={left} y={y-16} width={right-left} height="32" fill="#e0efee" opacity=".55"/>}
               <path d={`M${left} ${y+16}H${right}`} stroke={line}/>
-              <text x={labelX} fill={critical?pink:ink} fontWeight={group||gate?700:400}>
+              <text x={labelX} fill={intervals?"#b42e59":critical?pink:ink} fontWeight={group||gate?700:400}>
                 {lines.map((l,j)=><tspan key={j} x={labelX} y={y+(lines.length===1?4:-3+j*14)}>{l}</tspan>)}
               </text>
               {options.owner&&<text x={nameEnd+8} y={y+4}>{wrap(t.assigneeName||"—",76)[0]}</text>}
               {options.progress&&<text x={split-12} y={y+4} textAnchor="end">{pct}%</text>}
               {base&&options.baseline&&intersects(base)&&<rect x={x(day(base.plannedStart))} y={y+9} height="3" width={Math.max(2,x(day(base.plannedEnd??base.plannedStart)+1)-x(day(base.plannedStart)))} fill="#83929d"/>}
+              {intervals?.map(child=>{
+                const start=x(day(child.plannedStart));
+                const finish=x(day(child.plannedEnd??child.plannedStart)+1);
+                return <rect key={child.id} x={start} y={y-13} height="5" width={Math.max(3,finish-start)} fill={pink}/>;
+              })}
               {intersects(t)&&(gate?<path d={`M${x(from)} ${y-7}l7 7 -7 7 -7 -7Z`} fill={critical?pink:"#f4bc49"} stroke={critical?"#b42e59":"#9c700e"}/>:
                 <><rect x={x(from)} y={y-6} height="12" width={bar} fill={critical?"#f8ced9":"#bbddd9"}/>
                   {pct>0&&<rect x={x(from)} y={y-6} height="12" width={Math.min(bar,Math.max(0,x(from+(to+1-from)*pct/100)-x(from)))} fill={color}/>}</>)}
