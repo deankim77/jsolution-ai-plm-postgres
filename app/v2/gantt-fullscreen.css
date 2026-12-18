@@ -1,0 +1,59 @@
+.wv2-gantt-end-actions {display: inline-flex; gap: 6px; flex-wrap: wrap}
+.wv2-gantt-command nav button.wv2-gantt-fullscreen {
+  color: var(--v2-color-primary-dark);
+  white-space: nowrap;
+}
+.wv2-gantt-command nav button.wv2-gantt-fullscreen[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--soft);
+}
+
+/* Preserve the mounted chart, toolbar portals, filters and scroll position. */
+.wv2:has(.wv2-gantt-fullscreen[aria-pressed="true"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wv2:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > :is(.wv2-rail, .wv2-context),
+.wv2-workspace:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > :not(.wv2-content) {
+  display: none;
+}
+.wv2-workspace:has(.wv2-gantt-fullscreen[aria-pressed="true"]) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-view-tabs,
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-project-head button,
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-project-meta > :not(span),
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-toolbar > :is(.wv2-add, .wv2-toolbar-menu) {
+  display: none;
+}
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-project-head {
+  min-height: 48px;
+  flex-wrap: wrap;
+}
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-toolbar {
+  min-height: 42px;
+  flex-wrap: wrap;
+}
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-canvas {
+  grid-row: -2;
+}
+.wv2-gantt-command:has(.wv2-gantt-fullscreen) {flex-wrap: wrap; row-gap: 6px}
+.wv2-gantt-command:has(.wv2-gantt-fullscreen) nav {margin-left: auto}
+
+.wv2-canvas > .wv2-advanced-gantt:has(.wv2-gantt-fullscreen) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+.wv2-advanced-gantt:has(.wv2-gantt-fullscreen) > .wv2-advanced-gantt-grid {
+  flex: 1 1 0;
+  min-height: 120px;
+}
+.wv2-gantt-command:has(.wv2-gantt-fullscreen) {
+  flex: none;
+  box-sizing: border-box;
+}
