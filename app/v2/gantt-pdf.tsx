@@ -199,15 +199,17 @@ function Report(p:Props & {close:()=>void}) {
                   {pct>0&&<rect x={x(from)} y={y-6} height="12" width={Math.min(bar,Math.max(0,x(from+(to+1-from)*pct/100)-x(from)))} fill={color}/>}</>)}
             </g>;
           })}
-          {options.dependencies&&slice.map((t,i)=>{
+          {(options.dependencies||options.critical)&&slice.map((t,i)=>{
             const n=t.predecessorCode?byCode.get(t.predecessorCode):undefined;
             if(n===undefined||!intersects(t)||!intersects(rows[n]))return null;
             const prev=rows[n], a=x(prev.taskType==="gate"?day(prev.plannedStart):day(prev.plannedEnd??prev.plannedStart)+1);
+            const critical=network?.get(t.id)?.critical&&network.get(prev.id)?.critical;
+            if(!options.dependencies&&!critical)return null;
             const b=x(day(t.plannedStart)), y=top+i*32+16;
-            if(n<offset||n>=offset+slice.length)return <text key={i} x={b>right-65?b-9:b+9} y={y-7} textAnchor={b>right-65?"end":"start"} fill="#536e7b" fontSize="10">↳ p.{Math.floor(n/perPage)+1}</text>;
+            if(n<offset||n>=offset+slice.length)return <text key={i} x={b>right-65?b-9:b+9} y={y-7} textAnchor={b>right-65?"end":"start"} fill={critical?pink:"#536e7b"} fontSize="10">↳ p.{Math.floor(n/perPage)+1}</text>;
             const py=top+(n-offset)*32+16;
             const mid=py+(y>py?15:-15);
-            return <path key={i} d={`M${a} ${py}V${mid}H${b}V${y+(y>py?-7:7)}`} stroke={network?.get(t.id)?.critical&&network.get(prev.id)?.critical?pink:"#768996"} fill="none"/>;
+            return <path key={i} d={`M${a} ${py}V${mid}H${b}V${y+(y>py?-7:7)}`} stroke={critical?pink:"#768996"} strokeWidth={critical?2:1} fill="none"/>;
           })}
           {day(today)>=first&&day(today)<=last&&<path d={`M${x(day(today))} ${top}V${floor}`} stroke="#d05252" strokeDasharray="4 3"/>}
           <path d={`M${left} ${bottom}H${right}`} stroke={line}/>
