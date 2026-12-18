@@ -1,0 +1,46 @@
+.wv2-create-form .wv2-shared-orgs {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wv2-shared-orgs legend {
+  padding: 0;
+  margin-bottom: 7px;
+  font-size: var(--v2-font-size-caption);
+  font-weight: 700;
+}
+.wv2-shared-orgs > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+.wv2-create-form .wv2-shared-orgs label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  min-height: var(--v2-control-height);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-size: var(--v2-font-size-body);
+  border: 1px solid var(--v2-border-color);
+  border-radius: var(--v2-radius-sm);
+  background: var(--v2-surface-content);
+}
+.wv2-create-form .wv2-shared-orgs label:is(:hover, :focus-within, :has(:checked)) {
+  border-color: var(--v2-color-primary);
+  background: var(--teal-soft, #e8f7f5);
+  color: var(--v2-color-primary-dark);
+}
+.wv2-create-form .wv2-shared-orgs input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--v2-color-primary);
+}
