@@ -25,6 +25,7 @@ type RootCost=RootBom&{rows:BomCostRow[];targetMaterial:number;actualMaterial:nu
 type Tab="summary"|"budget"|"bom"|"entries";
 
 const EMPTY:CostData={projects:[],groups:[],categories:[],budgets:[],entries:[],tasks:[]};
+const numericCell = {textAlign:"right",fontVariantNumeric:"tabular-nums"} as const;
 const won = new Intl.NumberFormat("ko-KR", {maximumFractionDigits:0});
 const decimal = new Intl.NumberFormat("ko-KR", {maximumFractionDigits:20});
 const money = (value:number) => won.format(Math.round(Number(value||0)));
@@ -45,7 +46,7 @@ function AmountInput({label,value,onChange,placeholder,required=false}:{
     }
   });
 
-  return <input ref={input} className="pcw-amount" type="text" inputMode={required?"numeric":"decimal"}
+  return <input ref={input} className="pcw-amount" style={{...numericCell,width:"100%",minWidth:0,boxSizing:"border-box"}} type="text" inputMode={required?"numeric":"decimal"}
     aria-label={label} required={required} placeholder={placeholder} value={displayed}
     pattern={required?"[1-9][0-9,]*":undefined}
     onBlur={()=>setDraft(null)}
@@ -130,22 +131,83 @@ export function ProjectCostWorkspace({projects=[]}:{projects?:ProjectSelectorIte
     <div className="pcw-project-bar"><div className="pcw-project-picker"><span>프로젝트</span><CommonProjectSelector compact projects={projectOptions} value={projectId} onChange={selectProject} allLabel="프로젝트 선택" allowAll={false} showLabel={false}/></div></div>
     {notice&&<p className="pcw-notice">{notice}</p>}
     <nav className="pcw-tabs"><button className={tab==="summary"?"active":""} onClick={()=>setTab("summary")}><BarChart3 size={18}/>프로젝트 원가 현황</button><button className={tab==="budget"?"active":""} onClick={()=>setTab("budget")}><WalletCards size={18}/>프로젝트 예산 등록</button><button className={tab==="bom"?"active":""} onClick={()=>setTab("bom")}><Layers3 size={18}/>BOM 원가</button><button className={tab==="entries"?"active":""} onClick={()=>setTab("entries")}><WalletCards size={18}/>프로젝트 비용 등록</button></nav>
-    {loading?null:tab==="summary"?<SummaryView rows={summaryRows} bomCoverage={bomCoverage}/>:tab==="budget"?<BudgetView rows={summaryRows} onSaveBudget={saveSummaryBudget}/>:tab==="bom"?<BomView roots={rootCosts} members={members} target={bomTarget} actual={bomActual} coverage={bomCoverage} onAdd={()=>setRootOpen(true)} onRemove={removeRoot} onOwner={changeOwner} onMove={moveRoot} onSavePart={updatePartCost}/>:<EntriesView data={data} categories={categories} actuals={actualByCategory} onAdd={openEntry} onDelete={removeEntry}/>}
+    {loading?null:tab==="summary"?<SummaryView rows={summaryRows}/>:tab==="budget"?<BudgetView rows={summaryRows} onSaveBudget={saveSummaryBudget}/>:tab==="bom"?<BomView roots={rootCosts} members={members} target={bomTarget} actual={bomActual} coverage={bomCoverage} onAdd={()=>setRootOpen(true)} onRemove={removeRoot} onOwner={changeOwner} onMove={moveRoot} onSavePart={updatePartCost}/>:<EntriesView data={data} categories={categories} actuals={actualByCategory} onAdd={openEntry} onDelete={removeEntry}/>}
     {rootOpen&&<div className="pcw-backdrop"><div className="pcw-dialog wide pcw-root-dialog"><header><div><small>PROJECT COST BOM ROOT</small><h2>Root BOM 추가</h2><p>각 담당자가 관리하는 BOM/PART를 프로젝트 개발원가 Root로 추가합니다. Root별 레벨은 서로 달라도 됩니다.</p></div><button onClick={()=>setRootOpen(false)}><X size={18}/></button></header><div className="pcw-root-search"><label><Search size={18}/><input autoFocus placeholder="PART No, 품명, 사양 검색" value={rootSearch} onChange={e=>setRootSearch(e.target.value)}/></label><select value={rootOwner} onChange={e=>setRootOwner(e.target.value)}><option value="">담당자 미지정</option>{members.map(member=><option key={member.id} value={member.id}>{member.name||member.email||member.id}</option>)}</select></div><div className="pcw-root-candidates">{filteredCandidates.slice(0,80).map(item=><button key={item.id} onClick={()=>void addRoot(item)}><span><b>{item.partNumber}</b><small>{item.name}</small></span><span>{item.partType}</span><span>{item.spec||"—"}</span><em>{item.childCount>0?`하위 ${item.childCount}개`:"단일 PART"}</em><strong>추가</strong></button>)}{!filteredCandidates.length&&<div className="pcw-empty">추가 가능한 BOM/PART가 없습니다.</div>}</div><footer><button onClick={()=>setRootOpen(false)}>닫기</button></footer></div></div>}
     {entryOpen&&<aside className={`pcw-right-panel ${entryWide?"wide":""}`}><header><div><small>PROJECT COST ACTUAL</small><h2>비용 실적 등록</h2><p>현재 프로젝트에 비용을 등록합니다. Task 연결은 선택사항입니다.</p></div><div className="pcw-panel-head-actions"><V2PanelExpandButton expanded={entryWide} onToggle={()=>setEntryWide(value=>!value)}/><button type="button" className="pcw-panel-close" onClick={closeEntry} aria-label="비용 실적 등록 닫기"><X size={18}/></button></div></header><form onSubmit={addEntry}><label><span>프로젝트 *</span><input value={data.project?.name||""} readOnly/></label><label><span>Task 선택</span><select value={entry.taskId} onChange={e=>setEntry({...entry,taskId:e.target.value})}><option value="">프로젝트 공통 비용</option>{data.tasks.filter(t=>t.kind==="task").map(t=><option key={t.id} value={t.id}>{t.wbsCode} · {t.name}</option>)}</select></label><label><span>비용 카테고리 *</span><select required value={entry.categoryCode} onChange={e=>setEntry({...entry,categoryCode:e.target.value})}><option value="">비용 카테고리 선택</option>{data.groups.map(g=><optgroup key={g.code} label={g.name}>{manualCategories.filter(c=>c.groupCode===g.code).map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</optgroup>)}</select></label><div className="two"><label><span>금액 *</span><AmountInput label="금액" required value={entry.amount} onChange={amount=>setEntry({...entry,amount})}/></label><label><span>발생일 *</span><input required type="date" value={entry.occurredOn} onChange={e=>setEntry({...entry,occurredOn:e.target.value})}/></label></div><label><span>업체</span><input value={entry.vendor} onChange={e=>setEntry({...entry,vendor:e.target.value})}/></label><label><span>비고</span><textarea rows={5} value={entry.note} onChange={e=>setEntry({...entry,note:e.target.value})}/></label><footer><button type="button" onClick={closeEntry}>취소</button><button className="primary" disabled={saving||!entry.categoryCode}>{saving?"등록 중…":"비용 등록"}</button></footer></form></aside>}
   </section>;
 }
 
-function SummaryView({rows,bomCoverage}:{rows:Array<(typeof SUMMARY_ROWS)[number]&{budget:number;actual:number}>;bomCoverage:number}){const totalBudget=rows.reduce((sum,row)=>sum+row.budget,0),totalActual=rows.reduce((sum,row)=>sum+row.actual,0);return <div className="pcw-summary"><section className="pcw-budget-table"><header><b>프로젝트 원가 현황</b><span>비용 구분별 예산과 집행 실적을 확인합니다.</span></header><div className="rows"><div className="th"><span>구분</span><span>비용항목</span><span>예산</span><span>집행실적</span><span>잔여</span><span>집행률</span></div>{rows.map(row=><div className="tr" key={row.key}><b>{row.label}</b><span>{row.description}</span><strong>₩ {money(row.budget)}</strong><span>₩ {money(row.actual)}</span><span>₩ {money(row.budget-row.actual)}</span><span>{pct(row.actual,row.budget)}%</span></div>)}<div className="tr total"><b>합계</b><span>총 프로젝트 원가</span><strong>₩ {money(totalBudget)}</strong><strong>₩ {money(totalActual)}</strong><strong>₩ {money(totalBudget-totalActual)}</strong><strong>{pct(totalActual,totalBudget)}%</strong></div></div></section></div>}
-function BudgetView({rows,onSaveBudget}:{rows:Array<(typeof SUMMARY_ROWS)[number]&{budget:number;actual:number}>;onSaveBudget:(key:string,amount:number)=>void}){const totalBudget=rows.reduce((sum,row)=>sum+row.budget,0);return <div className="pcw-summary"><section className="pcw-budget-table pcw-budget-register-table"><header><b>프로젝트 예산 등록</b><span>비용 구분별 목표 예산을 입력하고 저장합니다. BOM의 목표 단가와는 별도로 관리합니다.</span></header><div className="rows"><div className="th"><span>구분</span><span>비용항목</span><span>예산</span></div>{rows.map(row=><div className="tr" key={row.key}><b>{row.label}</b><span>{row.description}</span><BudgetEditor label={row.label+" 예산"} initial={row.budget} onSave={value=>onSaveBudget(row.key,value)}/></div>)}<div className="tr total"><b>합계</b><span>총 프로젝트 원가</span><strong>₩ {money(totalBudget)}</strong></div></div></section></div>}
+type CostSummaryRow = (typeof SUMMARY_ROWS)[number] & {budget:number;actual:number};
+
+function SummaryView({rows}:{rows:CostSummaryRow[]}){
+  const totalBudget=rows.reduce((sum,row)=>sum+row.budget,0);
+  const totalActual=rows.reduce((sum,row)=>sum+row.actual,0);
+  return <div className="pcw-summary">
+    <section className="pcw-budget-table">
+      <header><b>프로젝트 원가 현황</b><span>비용 구분별 예산과 집행 실적을 확인합니다.</span></header>
+      <div className="rows">
+        <div className="th">
+          <span>구분</span><span>비용항목</span>
+          {["예산","집행실적","잔여","집행률"].map(label=><span key={label} style={numericCell}>{label}</span>)}
+        </div>
+        {rows.map(row=><div className="tr" key={row.key}>
+          <b>{row.label}</b><span>{row.description}</span>
+          <strong style={numericCell}>₩ {money(row.budget)}</strong>
+          <span style={numericCell}>₩ {money(row.actual)}</span>
+          <span style={numericCell}>₩ {money(row.budget-row.actual)}</span>
+          <span style={numericCell}>{pct(row.actual,row.budget)}%</span>
+        </div>)}
+        <div className="tr total">
+          <b>합계</b><span>총 프로젝트 원가</span>
+          <strong style={numericCell}>₩ {money(totalBudget)}</strong>
+          <strong style={numericCell}>₩ {money(totalActual)}</strong>
+          <strong style={numericCell}>₩ {money(totalBudget-totalActual)}</strong>
+          <strong style={numericCell}>{pct(totalActual,totalBudget)}%</strong>
+        </div>
+      </div>
+    </section>
+  </div>;
+}
+
+// Reserve the same space for the save button in every row, including heading and total.
+const budgetRow = {
+  display:"grid",gridTemplateColumns:"120px minmax(300px,1fr) minmax(150px,190px) 52px",
+  alignItems:"center",gap:10,
+} as const;
+const budgetText = {...numericCell,paddingRight:8}; // Match input padding and border.
+
+function BudgetView({rows,onSaveBudget}:{rows:CostSummaryRow[];onSaveBudget:(key:string,amount:number)=>void}){
+  const totalBudget=rows.reduce((sum,row)=>sum+row.budget,0);
+  return <div className="pcw-summary">
+    <section className="pcw-budget-table pcw-budget-register-table">
+      <header><b>프로젝트 예산 등록</b><span>비용 구분별 목표 예산을 입력하고 저장합니다. BOM의 목표 단가와는 별도로 관리합니다.</span></header>
+      <div className="rows">
+        <div className="th" style={budgetRow}>
+          <span>구분</span><span>비용항목</span>
+          <span style={budgetText}>예산</span>
+        </div>
+        {rows.map(row=><div className="tr pcw-budget-input" style={budgetRow} key={row.key}>
+          <b>{row.label}</b><span>{row.description}</span>
+          <BudgetEditor label={row.label+" 예산"} initial={row.budget} onSave={value=>onSaveBudget(row.key,value)}/>
+        </div>)}
+        <div className="tr total" style={budgetRow}>
+          <b>합계</b><span>총 프로젝트 원가</span>
+          <strong style={budgetText}>₩ {money(totalBudget)}</strong>
+        </div>
+      </div>
+    </section>
+  </div>;
+}
+
 function BudgetEditor({label,initial,onSave}:{label:string;initial:number;onSave:(value:number)=>void}){
   const [value,setValue]=useState(initial);
   useEffect(()=>setValue(initial),[initial]);
   return <>
     <AmountInput label={label} value={value} placeholder="0" onChange={setValue}/>
-    <button onClick={()=>onSave(value)}>저장</button>
+    <button type="button" onClick={()=>onSave(value)}>저장</button>
   </>;
 }
+
 function BomView({roots,members,target,actual,coverage,onAdd,onRemove,onOwner,onMove,onSavePart}:{roots:RootCost[];members:Member[];target:number;actual:number;coverage:number;onAdd:()=>void;onRemove:(root:RootBom)=>void;onOwner:(rootId:string,owner:string)=>void;onMove:(index:number,direction:-1|1)=>void;onSavePart:(row:BomCostRow,target:number,actual:number,mode:"AUTO"|"DIRECT")=>void}){
   const [collapsed,setCollapsed]=useState<Set<string>>(new Set());
   useEffect(()=>{setCollapsed(current=>new Set([...current].filter(id=>roots.some(root=>root.rootPartId===id))))},[roots.map(root=>root.rootPartId).join("|")]);
