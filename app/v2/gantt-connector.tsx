@@ -1,32 +1,53 @@
 const criticalRed="#ad1428";
 
-// Pack overlapping long dependencies into separate lanes outside the date axis.
-export function dependencyGutter(links:{from:number;to:number}[],rowHeight:number,top:number){
-  const ends:number[]=[];
-  const lanes=new Map<number,number>();
-  const spans=links.filter(({from,to})=>Math.abs(from-to)>=4)
-    .sort((a,b)=>Math.min(a.from,a.to)-Math.min(b.from,b.to));
-  for(const {from,to} of spans){
-    const free=ends.findIndex(end=>end<=Math.min(from,to));
-    const index=free<0?ends.length:free;
-    ends[index]=Math.max(from,to);
-    lanes.set(to,index);
-  }
-  const width=ends.length?Math.min(80,28+7*(ends.length-1)):0;
-  return {width,route(from:number,to:number,left:number,offset=0){
-    const index=lanes.get(to);
-    if(index===undefined)return;
-    const down=to>from;
-    return {
-      x:left+8+(index+0.5)*(width-20)/ends.length,
-      exit:top+(from-offset+(down?1:0))*rowHeight,
-      entry:top+(to-offset+(down?0:1))*rowHeight
+type Span={left:number;right:number};
+type Link={from:number;to:number;x1:number;x2:number};
+type Route={x:number;exit:number;entry:number};
+
+// Use the closest clear vertical corridor between row boundaries.
+export function dependencyRoutes(links:Link[],bars:Span[][],rowHeight:number,top:number,left:number,right:number){
+  const routes=new Map<number,Route>();
+  const active:{end:number;x:number}[]=[];
+  const start=(l:Link)=>Math.min(l.from,l.to);
+  const ordered=links.filter(l=>Math.abs(l.to-l.from)>1).sort((a,b)=>start(a)-start(b));
+  for(const link of ordered){
+    const {from,to,x1,x2}=link;
+    const first=start(link),last=Math.max(from,to);
+    const blocked:Span[]=[];
+    for(let i=first+1;i<last;i++){
+      for(const bar of bars[i])blocked.push({left:bar.left-6,right:bar.right+6});
+    }
+    for(let i=active.length-1;i>=0;i--){
+      const lane=active[i];
+      if(lane.end<=first)active.splice(i,1);
+      else blocked.push({left:lane.x-5,right:lane.x+5});
+    }
+    blocked.sort((a,b)=>a.left-b.left);
+    let cursor=left,best=Infinity,x=left;
+    const consider=(end:number)=>{
+      if(end<cursor)return;
+      const candidate=Math.min(end,Math.max(cursor,x1));
+      const cost=1.25*Math.abs(candidate-x1)+Math.abs(candidate-x2);
+      if(cost<best||(cost===best&&Math.abs(candidate-x1)<Math.abs(x-x1))){
+        best=cost;
+        x=candidate;
+      }
     };
-  }};
+    for(const span of blocked){
+      consider(Math.min(right,span.left));
+      cursor=Math.max(cursor,span.right);
+      if(cursor>right)break;
+    }
+    consider(right);
+    active.push({end:last,x});
+    routes.set(to,{x,exit:top+(from+(to>from?1:0))*rowHeight,
+      entry:top+(to+(to>from?0:1))*rowHeight});
+  }
+  return routes;
 }
 
 export function GanttConnector({x1,y1,x2,y2,critical,normalColor,route}:{
-  x1:number; y1:number; x2:number; y2:number; critical:boolean; normalColor:string; route?:{x:number;exit:number;entry:number};
+  x1:number; y1:number; x2:number; y2:number; critical:boolean; normalColor:string; route?:Route;
 }){
   const mid=(y1+y2)/2;
   const base=y2-Math.sign(y2-y1)*Math.min(8,Math.abs(mid-y2));

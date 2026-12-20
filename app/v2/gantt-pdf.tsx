@@ -1,5 +1,5 @@
 "use client";
-import {GanttConnector,dependencyGutter} from "./gantt-connector";
+import {GanttConnector,dependencyRoutes} from "./gantt-connector";
 
 import {useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
@@ -109,11 +109,20 @@ function Report(p:Props & {close:()=>void}) {
     const critical=!!(network?.get(t.id)?.critical&&network.get(rows[from].id)?.critical);
     if(options.dependencies||critical)return {from,critical};
   });
-  const gutter=dependencyGutter(links.flatMap((link,to)=>
-    link&&Math.floor(link.from/perPage)===Math.floor(to/perPage)?[{from:link.from,to}]:[]
-  ),32,top);
-  const timeline=right-split-16-gutter.width;
-  const x=(d:number)=>split+gutter.width+8+timeline*(Math.max(first,Math.min(last+1,d))-first)/(last-first+1);
+  const samePage=(a:number,b:number)=>Math.floor(a/perPage)===Math.floor(b/perPage);
+  const inset=links.some((l,i)=>l&&samePage(l.from,i)&&Math.abs(l.from-i)>1)?10:0;
+  const timeline=right-split-16-inset;
+  const x=(d:number)=>split+inset+8+timeline*(Math.max(first,Math.min(last+1,d))-first)/(last-first+1);
+  const starts=rows.map(t=>x(day(t.plannedStart)));
+  const ends=rows.map((t,i)=>t.taskType==="gate"?starts[i]:x(day(t.plannedEnd??t.plannedStart)+1));
+  const routes=dependencyRoutes(links.flatMap((l,to)=>l&&samePage(l.from,to)?
+    [{from:l.from,to,x1:ends[l.from],x2:starts[to]}]:[]),rows.map((t,i)=>{
+      const bars=intersects(t)?(t.taskType==="gate"?[{left:starts[i]-7,right:starts[i]+7}]:
+        [{left:starts[i],right:Math.max(starts[i]+3,ends[i])}]):[];
+      const base=baseline.get(t.id);
+      if(options.baseline&&base&&intersects(base))bars.push({left:x(day(base.plannedStart)),right:x(day(base.plannedEnd??base.plannedStart)+1)});
+      return bars;
+    }),32,top,split+4,right-2);
   const ticks=valid?labels(first,last,timeline):[];
   const today=localCalendarDate();
   const legend:[string,string][]=[["계획","#bbddd9"],["정상 실적",teal],["지연 실적",orange],["Gate","#e7a420"]];
@@ -220,13 +229,13 @@ function Report(p:Props & {close:()=>void}) {
             const link=links[offset+i];
             if(!link)return null;
             const {from:n,critical}=link;
-            const prev=rows[n], a=x(prev.taskType==="gate"?day(prev.plannedStart):day(prev.plannedEnd??prev.plannedStart)+1);
-            const b=x(day(t.plannedStart)), y=top+i*32+16;
+            const a=ends[n], b=starts[offset+i], y=top+i*32+16;
+            const route=routes.get(offset+i);
             if(n<offset||n>=offset+slice.length)return <text key={i} x={b>right-65?b-9:b+9} y={y-7} textAnchor={b>right-65?"end":"start"} fill={critical?pink:"#536e7b"} fontSize="10">↳ p.{Math.floor(n/perPage)+1}</text>;
             const py=top+(n-offset)*32+16;
             const direction=y>py?1:-1;
             return <GanttConnector key={i} x1={a} y1={py+direction*6} x2={b} y2={y-direction*7}
-              route={gutter.route(n,offset+i,split,offset)} critical={critical} normalColor="#768996"/>;
+              route={route&&{x:route.x,exit:route.exit-offset*32,entry:route.entry-offset*32}} critical={critical} normalColor="#768996"/>;
           })}
           {day(today)>=first&&day(today)<=last&&<path d={`M${x(day(today))} ${top}V${floor}`} stroke="#d05252" strokeDasharray="4 3"/>}
           <path d={`M${left} ${bottom}H${right}`} stroke={line}/>
