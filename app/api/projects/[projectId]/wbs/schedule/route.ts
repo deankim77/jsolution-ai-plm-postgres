@@ -1,3 +1,4 @@
+import {savePreparingSchedule,planLocked,type PlanUpdate} from "../../../../../../db/repositories/project-schedule";
 import { getLegacyDbCompat } from "../../../../../../db/postgres-d1-compat";
 import {canManageProject,contextErrorResponse,requireProjectAccess,resolveRequestContext} from "../../../../../../db/request-context";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,17 +21,14 @@ export async function PATCH(request:Request,{params}:{params:Promise<{projectId:
   const db=await runtimeDb();
   let context,access;try{context=await resolveRequestContext(request,db);access=await requireProjectAccess(db,context,projectId,true)}catch(reason){return contextErrorResponse(reason)??Response.json({error:"사용자 권한을 확인하지 못했습니다."},{status:500})}
   if(!canManageProject(context,access.projectRole))return Response.json({error:"PM 또는 PL만 프로젝트 일정을 변경할 수 있습니다."},{status:403});
-  const project=await db.prepare("SELECT id,status FROM projects WHERE id=? AND company_id=?").bind(projectId,context.companyId).first<{id:string;status:string}>();
-  if(!project)return Response.json({error:"프로젝트를 찾을 수 없습니다."},{status:404});
-  if(project.status==="completed")return Response.json({error:"완료된 프로젝트의 일정은 변경할 수 없습니다."},{status:409});
+  if(access.project.status!=="preparing")return Response.json({error:planLocked},{status:409});
   const task=await db.prepare("SELECT id,kind,planned_start AS plannedStart,planned_end AS plannedEnd FROM wbs_tasks WHERE id=? AND project_id=?").bind(taskId,projectId).first<{id:string;kind:string;plannedStart:string;plannedEnd:string}>();
   if(!task)return Response.json({error:"Task를 찾을 수 없습니다."},{status:404});
   if(task.kind==="summary")return Response.json({error:"그룹 WBS 일정은 하위 Task에서 조정해 주세요."},{status:409});
 
   const oldEnd=date(task.plannedEnd||plannedEnd);
   const successorShift=oldEnd?Math.round((end.getTime()-oldEnd.getTime())/DAY):0;
-  const now=Math.floor(Date.now()/1000);
-  const statements:D1Statement[]=[db.prepare("UPDATE wbs_tasks SET planned_start=?,planned_end=?,duration_days=?,updated_at=? WHERE id=? AND project_id=?").bind(plannedStart,plannedEnd,Math.max(1,Math.round((end.getTime()-start.getTime())/DAY)+1),now,taskId,projectId)];
+  const updates:PlanUpdate[]=[{id:taskId,plannedStart,plannedEnd,durationDays:Math.max(1,Math.round((end.getTime()-start.getTime())/DAY)+1)}];
   const shifted:string[]=[];
 
   if(input.autoShiftSuccessors&&successorShift!==0){
@@ -42,14 +40,15 @@ export async function PATCH(request:Request,{params}:{params:Promise<{projectId:
     while(queue.length){
       const id=queue.shift()!;if(seen.has(id))continue;seen.add(id);
       const row=byId.get(id);if(row?.plannedStart&&row?.plannedEnd){
-        statements.push(db.prepare("UPDATE wbs_tasks SET planned_start=?,planned_end=?,updated_at=? WHERE id=? AND project_id=?").bind(shift(row.plannedStart,successorShift),shift(row.plannedEnd,successorShift),now,id,projectId));
+        updates.push({id,plannedStart:shift(row.plannedStart,successorShift),plannedEnd:shift(row.plannedEnd,successorShift)});
         shifted.push(id);
       }
       queue.push(...(children.get(id)||[]));
     }
   }
 
-  statements.push(db.prepare("INSERT INTO audit_logs (id,company_id,actor_user_id,action,entity_type,entity_id,detail,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),context.companyId,context.userId,"WBS_SCHEDULE_UPDATED","WBS_TASK",taskId,JSON.stringify({projectId,plannedStart,plannedEnd,shiftedSuccessorIds:shifted,autoShiftSuccessors:Boolean(input.autoShiftSuccessors)}),now));
-  await db.batch(statements);
+  const saved=await savePreparingSchedule(context,projectId,updates,{action:"WBS_SCHEDULE_UPDATED",entityId:taskId,
+    detail:{projectId,plannedStart,plannedEnd,shiftedSuccessorIds:shifted,autoShiftSuccessors:Boolean(input.autoShiftSuccessors)}});
+  if(!saved)return Response.json({error:planLocked},{status:409});
   return Response.json({taskId,plannedStart,plannedEnd,shiftedSuccessorIds:shifted,autoShiftSuccessors:Boolean(input.autoShiftSuccessors)});
 }
