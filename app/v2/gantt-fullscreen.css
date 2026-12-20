@@ -1,5 +1,5 @@
 .wv2-gantt-end-actions {display: inline-flex; gap: 6px; flex-wrap: wrap}
-.wv2-gantt-command nav button.wv2-gantt-fullscreen {
+:is(.wv2-gantt-command nav, .wv2-toolbar.board-toolbar) button.wv2-gantt-fullscreen {
   color: white;
   background: var(--v2-color-primary-dark);
   border-color: var(--v2-color-primary-dark);
@@ -7,7 +7,7 @@
   justify-content: center;
   white-space: nowrap;
 }
-.wv2-gantt-command nav button.wv2-gantt-fullscreen[aria-pressed="true"] {
+:is(.wv2-gantt-command nav, .wv2-toolbar.board-toolbar) button.wv2-gantt-fullscreen[aria-pressed="true"] {
   position: fixed;
   top: 6px;
   right: 18px;
@@ -15,10 +15,10 @@
   width: var(--gantt-exit-width);
   height: 36px;
 }
-.wv2-gantt-command nav button.wv2-gantt-fullscreen:hover {
+:is(.wv2-gantt-command nav, .wv2-toolbar.board-toolbar) button.wv2-gantt-fullscreen:hover {
   background: var(--ink);
 }
-.wv2-gantt-command nav button.wv2-gantt-fullscreen:focus-visible {
+:is(.wv2-gantt-command nav, .wv2-toolbar.board-toolbar) button.wv2-gantt-fullscreen:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
@@ -41,7 +41,7 @@
 }
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-view-tabs,
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-project-head button,
-.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-toolbar > :is(.wv2-add, .wv2-toolbar-menu) {
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-toolbar:not(.board-toolbar) > :is(.wv2-add, .wv2-toolbar-menu) {
   display: none;
 }
 /* Override the shared project state buttons' inline-flex display in fullscreen. */

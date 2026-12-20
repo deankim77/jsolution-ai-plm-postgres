@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {Maximize2, Minimize2} from "lucide-react";
 import "./gantt-fullscreen.css";
 
-export function GanttFullscreen() {
+export function GanttFullscreen({title="간트 전체화면"}:{title?:string}) {
   const [active, setActive] = useState(false);
   const owner = useRef<HTMLElement | null>(null);
 
@@ -40,7 +40,7 @@ export function GanttFullscreen() {
 
   const label = active ? "전체화면 종료" : "전체화면";
   return <button type="button" className="wv2-gantt-fullscreen" aria-pressed={active}
-    title={active ? "전체화면 종료 (Esc)" : "간트 전체화면"}
+    title={active ? "전체화면 종료 (Esc)" : title}
     onClick={event => {
       if (active) {
         leave();
