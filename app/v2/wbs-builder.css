@@ -67,3 +67,6 @@
 .wv2-builder footer {min-height:52px;flex-wrap:wrap;border-top:1px solid var(--v2-border-color)}
 .wv2-builder footer b {margin-left:auto}
 .wv2-builder footer span {margin-right:auto}
+
+.wv2-builder .builder-tools.template-actions {flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+.wv2-builder .template-actions button:last-child {margin-inline-start:auto}
