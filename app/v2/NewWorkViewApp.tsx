@@ -293,7 +293,7 @@ export default function NewWorkViewApp(){
     const result=normalized.map(item=>{if(!sourceCodeByClone.has(item.id))return item;const predecessorCloneId=cloneIdBySourceCode.get(sourceCodeByClone.get(item.id)||"");return {...item,predecessorCode:predecessorCloneId?codeById.get(predecessorCloneId):undefined}});
     const firstClone=result.find(item=>sourceCodeByClone.has(item.id));if(firstClone)queueMicrotask(()=>setSelectedId(firstClone.id));return recalculateSchedule(result);
   });
-  const removeTask=async(id:string)=>{const task=tasks.find(item=>item.id===id);if(!task)return;const confirmed=await askConfirm("업무 삭제",`\'${task.name}\'${task.kind==="summary"?" 및 모든 하위 업무를":"를"} 삭제할까요?`,true);if(!confirmed)return;setTasks(current=>{const index=current.findIndex(item=>item.id===id);let end=index+1;while(end<current.length&&current[end].level>task.level)end++;return normalizeHierarchy([...current.slice(0,index),...current.slice(end)])});setSelectedId("")};
+  const removeTask=async(id:string)=>{const task=tasks.find(item=>item.id===id);if(!task)return;const confirmed=document.fullscreenElement?window.confirm(task.name+" 및 하위 업무를 삭제할까요?"):await askConfirm("업무 삭제",`\'${task.name}\'${task.kind==="summary"?" 및 모든 하위 업무를":"를"} 삭제할까요?`,true);if(!confirmed)return;setTasks(current=>{const index=current.findIndex(item=>item.id===id);let end=index+1;while(end<current.length&&current[end].level>task.level)end++;return normalizeHierarchy([...current.slice(0,index),...current.slice(end)])});setSelectedId("")};
   const canEditPlan=project?.status==="preparing"&&loadedWbs===project.id&&!saving&&!statusSaving;
   const patchTask=(id:string,patch:Partial<Task>)=>setTasks(current=>{
     if(!canEditPlan&&("name" in patch||"plannedStart" in patch||"durationDays" in patch||"plannedEnd" in patch))return current;
@@ -404,7 +404,7 @@ export default function NewWorkViewApp(){
             <WbsBuilder key={project.id} project={project} projects={projects} tasks={tasks} roles={roles.map(role=>role.code)}
               saving={saving||statusSaving} dirty={builderDirty} notice={saveNotice} confirm={askConfirm} onSave={saveWbs}
               onChange={rows=>{setBuilderDirty(true);setSaveNotice("");setTasks(recalculateSchedule(rows))}}/>}
-          {!loading&&!loadError&&tasks.length>0&&view==="edit"&&project.status==="preparing"&&loadedWbs===project.id&&<AdvancedWbsEditor tasks={visible} roles={roles} members={members} patchTask={patchTask} onAdd={addTask} onAddRelated={addRelatedTask} onMove={moveTask} onIndent={changeIndent} onDuplicate={duplicateTasks} onRemove={removeTask} onSave={saveWbs} saving={saving} notice={saveNotice}/>}
+          {!loading&&!loadError&&view==="edit"&&project.status==="preparing"&&loadedWbs===project.id&&<AdvancedWbsEditor key={project.id} projectName={project.name} allRows={tasks} replaceRows={(rows:Task[],restore?:boolean)=>{if(canEditPlan&&!saving)setTasks(restore?rows:recalculateSchedule(rows))}} tasks={visible} roles={roles} members={members} patchTask={patchTask} onAdd={addTask} onAddRelated={addRelatedTask} onMove={moveTask} onIndent={changeIndent} onDuplicate={duplicateTasks} onRemove={removeTask} onSave={saveWbs} saving={saving||statusSaving} notice={saveNotice}/>}
         </section>
         </>}
         </>}

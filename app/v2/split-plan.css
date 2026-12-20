@@ -1,0 +1,50 @@
+.plan-split {
+  display:flex;flex-direction:column;min-width:0;height:100%;min-height:400px;
+  color:var(--v2-color-ink);background:var(--v2-surface-content);
+  font-size:var(--v2-font-size-body);border:1px solid var(--v2-border-color);
+}
+.wv2-template-editor-body .plan-split {height:70vh;flex:none}
+.plan-split[data-wide=true],.plan-split:fullscreen {position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;min-height:0}
+.plan-split :is(.plan-title,.plan-tools,.actions,.wv2-template-tools,.wv2-wbs-bulk,.plan-prev) {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.plan-split :is(.plan-title,.plan-tools,[role=status]) {padding:8px 12px;border-bottom:1px solid var(--v2-border-color)}
+.plan-split .plan-title strong {flex:1;font-size:var(--v2-font-size-panel-title)}
+.plan-split .actions {margin-inline-start:auto}
+.plan-split :is(button,select,input:not([type=checkbox])) {box-sizing:border-box;min-width:0;max-width:100%;font:inherit;font-size:var(--v2-font-size-control);height:var(--v2-control-height,34px);color:inherit;background:var(--v2-surface-content);border:1px solid var(--v2-border-color);border-radius:var(--v2-radius-sm);padding:0 7px}
+.plan-split button {cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.plan-split button:disabled {opacity:.45;cursor:default}
+.plan-split button:hover {border-color:var(--v2-color-primary)}
+.plan-split button.plan-expand {background:var(--v2-color-primary-dark);color:var(--v2-surface-content)}
+.plan-split .plan-body {display:grid;flex:1;min-height:0;overflow:auto;grid-template-rows:minmax(0,1fr)}
+.plan-split .plan-divider {background:var(--v2-surface-table-header);cursor:col-resize;touch-action:none}
+.plan-split .plan-divider:hover {background:var(--v2-color-primary)}
+.plan-split .plan-list,.plan-split .plan-detail {overflow:auto;min-width:0}
+.plan-split .plan-list table {width:100%;border-collapse:collapse;font:inherit}
+.plan-split .plan-list :is(th,td) {padding:5px;white-space:nowrap;text-align:left;border-bottom:1px solid var(--v2-border-color)}
+.plan-split .plan-list th {position:sticky;top:0;z-index:1;background:var(--v2-surface-table-header);height:38px}
+.plan-split tr[data-group=true] {font-weight:700;background:var(--v2-surface-table-header)}
+.plan-split tr[data-current=true] {background:color-mix(in srgb,var(--v2-color-primary) 10%,var(--v2-surface-content));box-shadow:inset 3px 0 var(--v2-color-primary)}
+.plan-list td[draggable] {cursor:grab}
+.plan-list td:nth-child(4) {width:100%;min-width:210px}
+.plan-list td:nth-child(4) input {width:100%;border-color:transparent;background:transparent}
+.plan-list input[type=number] {width:64px;text-align:right}
+.plan-list input[type=date] {width:137px}
+.plan-detail {padding:16px}
+.plan-detail :is(fieldset,label,.plan-prev,article) {margin:8px 0}
+.plan-detail fieldset {min-width:0;padding:10px;border:1px solid var(--v2-border-color);border-radius:var(--v2-radius-sm)}
+.plan-detail label,.plan-detail small {display:block}
+.plan-detail :is(select,input:not([type=checkbox])) {display:block;width:100%;margin-top:4px}
+.plan-detail .plan-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plan-detail .plan-outputs {display:grid;grid-template-columns:minmax(150px,1fr) 76px 104px;gap:4px;overflow:auto}
+.plan-detail .output-line,.plan-detail article {display:flex;align-items:center;gap:4px;min-height:42px}
+.plan-detail .output-line select {flex:1}
+.plan-detail article span {flex:1}
+.plan-detail .plan-prev :is(input,select) {flex-basis:100%}
+.plan-split [role=status] {color:var(--v2-color-primary-dark)}
+
+.plan-detail .plan-outputs .wv2-template-output-column {width:100%;min-width:0}
+.plan-detail .plan-outputs .output-line {height:36px;min-height:36px}
+.plan-detail .plan-outputs select {width:100%;max-width:none;margin:0}
+.plan-split .plan-list td:nth-child(4) input:focus {background:var(--v2-surface-content);outline:1px solid var(--v2-color-primary)}
+.plan-split .plan-title button.plan-expand {background:var(--v2-color-primary-dark,#086c66);color:var(--v2-surface-content,#fff)}
+.plan-split .plan-list tr[data-current=true] td {background:transparent}
+.plan-split .plan-list td:nth-child(3) {font-weight:600}
