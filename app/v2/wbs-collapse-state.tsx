@@ -58,7 +58,7 @@ export function WbsHierarchyControls({collapseAll,expandAll}:{collapseAll:()=>vo
     return()=>{if(mount?.isConnected&&mount.childElementCount===0)mount.remove()};
   },[]);
   if(!slot)return null;
-  return createPortal(<><button type="button" title="모든 WBS 그룹 접기" style={actionStyle} onClick={event=>{event.stopPropagation();collapseAll()}}><ChevronsUp size={18}/>모두 접기</button><button type="button" title="모든 WBS 그룹 펼치기" style={actionStyle} onClick={event=>{event.stopPropagation();expandAll()}}><ChevronsDown size={18}/>모두 펼치기</button></>,slot);
+  return createPortal(<><button type="button" data-v2-tip="모든 WBS 그룹 접기" style={actionStyle} onClick={event=>{event.stopPropagation();collapseAll()}}><ChevronsUp size={18}/>모두 접기</button><button type="button" data-v2-tip="모든 WBS 그룹 펼치기" style={actionStyle} onClick={event=>{event.stopPropagation();expandAll()}}><ChevronsDown size={18}/>모두 펼치기</button></>,slot);
 }
 
 export function WbsScheduleToolbarControls({zoom,onZoom,showPeriod=true}:{zoom?:WbsScheduleZoom;onZoom?:(zoom:WbsScheduleZoom)=>void;showPeriod?:boolean}){

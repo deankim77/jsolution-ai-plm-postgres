@@ -11,5 +11,5 @@ export function V2ViewTabs<T extends string>({value,items,onChange,className=""}
 
 export function V2PanelExpandButton({expanded,onToggle}:{expanded:boolean;onToggle:()=>void}){
   const Icon=expanded?PanelRightClose:PanelRightOpen;
-  return <button type="button" className="v2-panel-expand-button" aria-label={expanded?"패널 기본 너비":"패널 넓게 보기"} title={expanded?"패널 기본 너비":"패널 넓게 보기"} onClick={onToggle}><Icon size={18}/></button>;
+  return <button type="button" className="v2-panel-expand-button" aria-label={expanded?"패널 기본 너비":"패널 넓게 보기"} data-v2-tip={expanded?"패널 기본 너비":"패널 넓게 보기"} onClick={onToggle}><Icon size={18}/></button>;
 }

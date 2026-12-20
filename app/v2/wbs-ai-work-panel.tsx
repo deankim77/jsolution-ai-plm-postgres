@@ -9,7 +9,7 @@ const statusLabel=(status:string)=>status==="completed"?"완료":status==="revie
 
 function HistoryWorkPanel(props:any){
   const task=props.task;
-  return <aside className={`wv2-panel ${props.wide?"wide":""}`}><div className="wv2-resize"/><header><div><small>{`WBS · ${task.wbsCode}`}</small><h2>{task.name}</h2><span>{statusLabel(task.status)} · 담당 {task.assigneeName||task.roleCode||"미배정"}</span></div><div><button onClick={props.onWide} title="패널 너비 전환">{props.wide?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</button><button onClick={props.onClose}><X size={19}/></button></div></header><nav>{panelTabs.map(([key,label])=><button className={props.tab===key?"active":""} key={key} onClick={()=>props.onTab(key)}>{label}</button>)}</nav><section className="wv2-panel-body"><WbsChangeHistoryPanel project={props.project} task={task}/></section></aside>;
+  return <aside className={`wv2-panel ${props.wide?"wide":""}`}><div className="wv2-resize"/><header><div><small>{`WBS · ${task.wbsCode}`}</small><h2>{task.name}</h2><span>{statusLabel(task.status)} · 담당 {task.assigneeName||task.roleCode||"미배정"}</span></div><div><button onClick={props.onWide} data-v2-tip="패널 너비 전환">{props.wide?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</button><button onClick={props.onClose}><X size={19}/></button></div></header><nav>{panelTabs.map(([key,label])=><button className={props.tab===key?"active":""} key={key} onClick={()=>props.onTab(key)}>{label}</button>)}</nav><section className="wv2-panel-body"><WbsChangeHistoryPanel project={props.project} task={task}/></section></aside>;
 }
 
 export function WorkPanel(props:any){

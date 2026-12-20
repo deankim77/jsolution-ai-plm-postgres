@@ -59,7 +59,7 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
  }
  function unlinkButton(task:Task,ref:SourceRef){
    const label=task.wbsCode+" "+task.name+" ↔ "+ref.title+" 연결 해제";
-   return <button type="button" className="builder-unlink" key={ref.source+":"+ref.item} title={label} aria-label={label}
+   return <button type="button" className="builder-unlink" key={ref.source+":"+ref.item} data-v2-tip={label} aria-label={label}
      onClick={e=>{
        e.stopPropagation();
        update(()=>tasks.map(row=>row.id===task.id?{...row,refs:row.refs?.filter(r=>r!==ref)}:row),"연결을 해제했습니다. 변경 저장을 눌러 반영하세요.");
@@ -175,9 +175,9 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
    <div className={templateMode?"builder-tools template-actions":"builder-tools"}>
     {templateMode&&<button disabled={loading||!!error||!tree.length} onClick={replaceDraft}>오른쪽 WBS 전체 복사</button>}
     <button onClick={()=>add(false)}><Plus size={18}/>업무</button><button onClick={()=>add(true)}><FolderPlus size={18}/>그룹</button>
-    <button disabled={!current} title="위로" onClick={()=>shift(-1)}><ArrowUp size={18}/></button>
-    <button disabled={!current} title="아래로" onClick={()=>shift(1)}><ArrowDown size={18}/></button>
-    <button disabled={!current&&!deleting.size} title="선택 삭제" onClick={remove}><Trash2 size={18}/>{templateMode&&(deleting.size?"삭제 ("+deleting.size+")":"삭제")}</button>
+    <button disabled={!current} data-v2-tip="선택 업무 위로 이동" aria-label="위로" onClick={()=>shift(-1)}><ArrowUp size={18}/></button>
+    <button disabled={!current} data-v2-tip="선택 업무 아래로 이동" aria-label="아래로" onClick={()=>shift(1)}><ArrowDown size={18}/></button>
+    <button disabled={!current&&!deleting.size} data-v2-tip="선택 삭제" onClick={remove}><Trash2 size={18}/>{templateMode&&(deleting.size?"삭제 ("+deleting.size+")":"삭제")}</button>
     <button onClick={collapseAll}>모두 접기</button><button onClick={expandAll}>모두 펼치기</button>
     {templateMode&&<button disabled={!tasks.length} onClick={()=>setMarked(allMarked?new Set():new Set(tasks.map(t=>t.id)))}>{allMarked?"전체 해제":"전체 선택"}</button>}
    </div>
@@ -188,12 +188,12 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
      onDragOver={e=>{e.preventDefault();mark(t.id+"/"+zone(e,t))}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,t.id,zone(e,t))}>
      {templateMode&&<input type="checkbox" aria-label={t.wbsCode+" "+t.name+" 삭제 선택"} checked={deleting.has(t.id)} ref={node=>{if(node)node.indeterminate=partial.has(t.id)}} onClick={e=>e.stopPropagation()} onChange={e=>markBranch(t,e.target.checked)}/>}
      <GripVertical size={18}/>
-     {t.kind==="summary"?<button title="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:<WbsTaskIcon task={t}><span className="builder-dot"/></WbsTaskIcon>}
+     {t.kind==="summary"?<button data-v2-tip="그룹 접기 또는 펼치기" aria-label="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:<WbsTaskIcon task={t}><span className="builder-dot"/></WbsTaskIcon>}
      <b>{t.wbsCode}</b>
      {editing===t.id?<input autoFocus aria-label="업무명" defaultValue={t.name} onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing)e.currentTarget.blur();if(e.key==="Escape"){e.currentTarget.value=t.name;edit("")}}} onBlur={e=>{const name=e.target.value.trim();if(name&&name!==t.name)onChange(tasks.map(v=>v.id===t.id?{...v,name}:v));edit("")}}/>:
-       <span className="builder-name" title={t.name+linkedGateSuffix(t)} onDoubleClick={()=>edit(t.id)}>{t.name}{linkedGateSuffix(t)}</span>}
+       <span className="builder-name" data-v2-tip={t.name+linkedGateSuffix(t)} onDoubleClick={()=>edit(t.id)}>{t.name}{linkedGateSuffix(t)}</span>}
      {t.refs?.map(r=>r.mode==="link"?unlinkButton(t,r):<button type="button" className="builder-unlink" key={r.source+":"+r.item}
-       title={r.title+" 삽입 해제"} aria-label={t.wbsCode+" "+t.name+" 삽입 해제"}
+       data-v2-tip={r.title+" 삽입 해제"} aria-label={t.wbsCode+" "+t.name+" 삽입 해제"}
        onClick={e=>{e.stopPropagation();void undoInsertion(t,r)}}><Undo2 size={18}/>삽입 해제</button>)}
      <small>{t.kind==="summary"?"그룹":t.taskType==="gate"?"Gate":templateMode?t.roleCode:t.assigneeName}</small>
     </div>)}
@@ -222,16 +222,16 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
       return <div className="builder-row" key={t.id} style={{paddingInlineStart:10+16*(t.level-1)}} draggable={!saving}
        onDragStart={e=>{e.dataTransfer.setData(mime+"-source",t.id);e.dataTransfer.effectAllowed="copy"}} onDragEnd={()=>mark("")}>
        <input type="checkbox" aria-label={t.name} checked={checked.has(t.id)} onChange={e=>choose(i,e.target.checked)}/>
-       {t.summary?<button title="그룹 접기 또는 펼치기" onClick={()=>fold(toggle(folded,t.id))}>{folded.has(t.id)?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>:<WbsTaskIcon task={target&&ref?{taskType:t.taskType,refs:[ref]}:t}><span className="builder-dot"/></WbsTaskIcon>}
-       <b>{t.wbsCode||t.id}</b><span className="builder-name" title={t.name}>{t.name}</span>
-       {target&&ref&&(ref.mode==="link"?<><small title={target.name}>{target.wbsCode}</small>{unlinkButton(target,ref)}</>:<small>삽입 · {target.wbsCode}</small>)}
+       {t.summary?<button data-v2-tip="그룹 접기 또는 펼치기" onClick={()=>fold(toggle(folded,t.id))}>{folded.has(t.id)?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>:<WbsTaskIcon task={target&&ref?{taskType:t.taskType,refs:[ref]}:t}><span className="builder-dot"/></WbsTaskIcon>}
+       <b>{t.wbsCode||t.id}</b><span className="builder-name" data-v2-tip={t.name}>{t.name}</span>
+       {target&&ref&&(ref.mode==="link"?<><small data-v2-tip={target.name}>{target.wbsCode}</small>{unlinkButton(target,ref)}</>:<small>삽입 · {target.wbsCode}</small>)}
       </div>
     })}
     {needle&&!visible.size&&<p>검색 결과가 없습니다.</p>}
    </div>
    <footer><span>{checked.size}개 선택</span>
-    {source.gate&&<button disabled={saving||checked.size!==1||current?.kind!=="task"} title="기존 업무에 통합합니다. 원래 업무의 유형과 승인 방식을 유지합니다." onClick={()=>insert(checked,selected,"link")}><Link2 size={18}/>기존 업무 연결</button>}
-    <button className="primary" title="별도 업무로 추가합니다." disabled={saving||!checked.size} onClick={()=>insert(checked,selected,position)}><Plus size={18}/>선택 삽입</button>
+    {source.gate&&<button disabled={saving||checked.size!==1||current?.kind!=="task"} data-v2-tip="기존 업무에 통합합니다. 원래 업무의 유형과 승인 방식을 유지합니다." onClick={()=>insert(checked,selected,"link")}><Link2 size={18}/>기존 업무 연결</button>}
+    <button className="primary" data-v2-tip="별도 업무로 추가합니다." disabled={saving||!checked.size} onClick={()=>insert(checked,selected,position)}><Plus size={18}/>선택 삽입</button>
    </footer>
   </section>
  </div>

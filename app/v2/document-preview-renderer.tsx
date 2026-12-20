@@ -132,10 +132,10 @@ export default function DocumentPreviewRenderer({projectId,tab,item,versions,onV
       <div><span><b>{item?.drawingCode?`${item.drawingCode} · ${item.name}`:item?.name||tab.title}</b><small>{version?.fileName||"Revision 없음"}{version?` · ${bytes(version.fileSize)}`:""}</small>{approvalMeta&&<em>{approvalMeta}</em>}</span></div>
       <div className="wv2-preview-actions">
         <label>Revision <select value={version?.id||""} onChange={event=>onVersion(event.target.value)}>{versions.map(candidate=><option key={candidate.id} value={candidate.id}>Rev.{String(candidate.revision).padStart(2,"0")} · {candidate.fileName}</option>)}</select><ChevronDown size={18}/></label>
-        <button title="축소" onClick={()=>{setFit(false);setZoom(value=>Math.max(50,(fit?100:value)-10))}}><Minus size={18}/></button>
-        <button className="wv2-preview-zoom-label" title="화면 맞춤" onClick={()=>{setFit(true);setZoom(100)}}>{fit?"맞춤":`${zoom}%`}</button>
-        <button title="확대" onClick={()=>{setFit(false);setZoom(value=>Math.min(200,(fit?100:value)+10))}}><ZoomIn size={18}/></button>
-        <button title="전체 화면" onClick={()=>viewerRef.current?.requestFullscreen()}><Maximize2 size={18}/></button>
+        <button data-v2-tip="축소" aria-label="축소" onClick={()=>{setFit(false);setZoom(value=>Math.max(50,(fit?100:value)-10))}}><Minus size={18}/></button>
+        <button className="wv2-preview-zoom-label" data-v2-tip="화면 맞춤" onClick={()=>{setFit(true);setZoom(100)}}>{fit?"맞춤":`${zoom}%`}</button>
+        <button data-v2-tip="확대" aria-label="확대" onClick={()=>{setFit(false);setZoom(value=>Math.min(200,(fit?100:value)+10))}}><ZoomIn size={18}/></button>
+        <button data-v2-tip="전체 화면" aria-label="전체 화면" onClick={()=>viewerRef.current?.requestFullscreen()}><Maximize2 size={18}/></button>
         {item&&<button onClick={()=>onRegisterRevision(item)}><Upload size={18}/>{isDrawing(item)?"새 Rev 등록":"Revision 등록"}</button>}
         <a href={download} download><Download size={18}/>다운로드</a>
       </div>

@@ -135,8 +135,8 @@ function DeliverableList({rows,versions,taskMap,onOpen,onPreview,initialSelectio
     <V2ListTable label="프로젝트 산출물" columns={columns} empty={!filters.rows.length?(rows.length?"조건에 맞는 산출물이 없습니다.":"등록된 프로젝트 산출물이 없습니다."):undefined}>
       {filters.rows.map(item=><tr key={item.id} data-clickable={item.taskId?true:undefined} onClick={()=>{if(item.taskId)onOpen(item)}}>
         <td><span className="v2-list-cell">{sourceLabel(item)}</span></td>
-        <td><button className="v2-list-name" onClick={event=>{event.stopPropagation();onOpen(item)}} disabled={!item.taskId} title={item.name}><b>{item.name}</b></button></td>
-        <td><span className="v2-list-cell" title={taskLabel(item)}>{taskLabel(item)}</span></td>
+        <td><button className="v2-list-name" onClick={event=>{event.stopPropagation();onOpen(item)}} disabled={!item.taskId} data-v2-tip={item.name} aria-label={item.name}><b>{item.name}</b></button></td>
+        <td><span className="v2-list-cell" data-v2-tip={taskLabel(item)}>{taskLabel(item)}</span></td>
         <td>{registered(item,versions)?"등록":"미등록"}</td><td>{statusLabel(item.status)}</td><td>{revisionLabel(item)}</td>
         <td><button className="v2-list-open" disabled={!onPreview||!registered(item,versions)} onClick={event=>{event.stopPropagation();onPreview?.({deliverableId:item.id,versionId:latestVersion(item)?.id,name:item.name})}}>미리보기</button></td>
       </tr>)}

@@ -141,7 +141,7 @@ export default function BomCentralTabBridge(){
   if(!contentHost||!features.partBom)return null;
   const activeTab=tabs.find(tab=>tab.partId===activeId);
   return <>
-    {tabHost&&createPortal(<>{tabs.map(tab=><button key={tab.partId} type="button" className={`bom-central-work-tab ${activeId===tab.partId?"active":""}`} title={`${tab.partNumber} · ${tab.name}`} onClick={()=>activateBom(tab.partId)}><Layers3 size={18}/><span>BOM · {tab.partNumber}</span><i role="button" aria-label={`${tab.partNumber} BOM 탭 닫기`} onClick={event=>{event.stopPropagation();closeTab(tab.partId)}}><X size={18}/></i></button>)}</>,tabHost)}
+    {tabHost&&createPortal(<>{tabs.map(tab=><button key={tab.partId} type="button" className={`bom-central-work-tab ${activeId===tab.partId?"active":""}`} data-v2-tip={`${tab.partNumber} · ${tab.name}`} aria-label={`${tab.partNumber} · ${tab.name}`} onClick={()=>activateBom(tab.partId)}><Layers3 size={18}/><span>BOM · {tab.partNumber}</span><i role="button" aria-label={`${tab.partNumber} BOM 탭 닫기`} onClick={event=>{event.stopPropagation();closeTab(tab.partId)}}><X size={18}/></i></button>)}</>,tabHost)}
     {activeTab&&createPortal(<div className="bom-central-editor-host"><PartBomWorkspace key={activeTab.partId} initialRootId={activeTab.partId} onBomCopied={handleBomCopied}/></div>,contentHost)}
   </>;
 }

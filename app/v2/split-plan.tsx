@@ -45,8 +45,8 @@ export function SplitPlan<T>({title,tools,save,columns,rows,data,restore,saving,
   const clamp=(n:number)=>resize(Math.max(35,Math.min(80,n)));
   return <div className="plan-split" ref={root} data-wide={wide}>
     <div className="plan-title"><strong>{title}</strong>
-      <button title="실행 취소" disabled={!history.past.length||saving} onClick={()=>travel(true)}><Undo2 size={18}/></button>
-      <button title="다시 실행" disabled={!history.future.length||saving} onClick={()=>travel(false)}><Redo2 size={18}/></button>
+      <button data-v2-tip="실행 취소" aria-label="실행 취소" disabled={!history.past.length||saving} onClick={()=>travel(true)}><Undo2 size={18}/></button>
+      <button data-v2-tip="다시 실행" aria-label="다시 실행" disabled={!history.future.length||saving} onClick={()=>travel(false)}><Redo2 size={18}/></button>
       <button onClick={()=>hide(!hidden)}><PanelRight size={18}/>{hidden?"상세 열기":"상세 접기"}</button>
       {save}
       <button className="plan-expand" onClick={fullscreen}>{wide?<Minimize2 size={18}/>:<Maximize2 size={18}/>}{wide?"전체화면 종료":"전체화면"}</button>
@@ -61,7 +61,7 @@ export function SplitPlan<T>({title,tools,save,columns,rows,data,restore,saving,
           e.preventDefault();const rect=e.currentTarget.getBoundingClientRect(),y=(e.clientY-rect.top)/rect.height;
           try{onDropRow(id,r.id,r.group&&y>.25&&y<.75?"inside":y<.5?"before":"after");pick(id);warn("")}catch(reason){warn((reason as Error).message)}
         }}>
-        <td draggable title="드래그하여 이동 · 그룹 중앙에 놓으면 하위로 이동" onDragStart={e=>e.dataTransfer.setData("application/x-plan-row",r.id)}><GripVertical size={18}/></td>{r.cells}
+        <td draggable data-v2-tip="드래그하여 이동 · 그룹 중앙에 놓으면 하위로 이동" onDragStart={e=>e.dataTransfer.setData("application/x-plan-row",r.id)}><GripVertical size={18}/></td>{r.cells}
       </tr>)}</tbody></table></div>
       <div hidden={hidden} className="plan-divider" role="separator" aria-orientation="vertical" tabIndex={0} aria-valuenow={ratio}
         onDoubleClick={()=>resize(65)} onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight")clamp(ratio+(e.key==="ArrowLeft"?-2:2))}}
