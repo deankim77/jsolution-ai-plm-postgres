@@ -1,6 +1,6 @@
 import {projectStandardResolver} from "../../../db/deliverable-standard";
 import {templateTypeOf} from "../../../lib/template-type";
-import {projectMasterRevision} from "../../../lib/project-master-cache";
+import {invalidateProjectMaster,projectMasterRevision} from "../../../lib/project-master-cache";
 import { getLegacyDbCompat } from "../../../db/postgres-d1-compat";
 import { ensureProjectDataFoundation, type RuntimeD1 } from "../../../db/project-data-foundation";
 import {canManageProject,contextErrorResponse,requireProjectAccess,resolveRequestContext} from "../../../db/request-context";
@@ -47,7 +47,7 @@ async function nextProjectCode(db:D1,companyId:string){
 }
 async function readProjects(db:D1,companyId:string){
   const result = await db.prepare(
-    `SELECT p.id, p.code, p.name, COALESCE(partner.name,p.customer_name) AS customerName,p.partner_id AS partnerId,p.project_type_id AS projectTypeId,partner.name AS partnerName,pt.name AS projectTypeName,profile.description,profile.reference_code AS referenceCode,profile.visibility,
+    `SELECT p.id, p.code, p.name, COALESCE(NULLIF(p.customer_name,''),partner.name) AS customerName,p.partner_id AS partnerId,p.project_type_id AS projectTypeId,partner.name AS partnerName,pt.name AS projectTypeName,profile.description,profile.reference_code AS referenceCode,profile.visibility,
             p.start_date AS startDate, p.end_date AS endDate, p.status,p.updated_at AS updatedAt,
             tv.version AS templateVersion,
             COALESCE(t.name, json_extract(p.template_snapshot, '$.templateName'), '연결 정보 확인 필요') AS templateName,
@@ -192,10 +192,17 @@ export async function PATCH(request:Request) {
     ];
     await db.batch(statements);
     invalidateProjectList(context.companyId);
-    const stored=await db.prepare("SELECT code,status FROM projects WHERE id=? AND company_id=?").bind(input.id,context.companyId).first<{code:string;status:string}>();
-    const partner=input.partnerId?await db.prepare("SELECT name FROM partners WHERE id=? AND company_id=?").bind(input.partnerId,context.companyId).first<{name:string}>():null;
+    invalidateProjectMaster(context.companyId);
+    const stored=await db.prepare(`SELECT p.code,p.status,p.partner_id AS partnerId,partner.name AS partnerName,
+      COALESCE(NULLIF(p.customer_name,''),partner.name) AS customerName
+      FROM projects p LEFT JOIN partners partner ON partner.id=p.partner_id AND partner.company_id=p.company_id
+      WHERE p.id=? AND p.company_id=?`).bind(input.id,context.companyId)
+      .first<{code:string;status:string;partnerId:string|null;partnerName:string|null;customerName:string|null}>();
+    if(!stored||(stored.partnerId||null)!==(input.partnerId||null)){
+      return Response.json({error:"거래처 변경 결과를 확인할 수 없습니다. 프로젝트를 다시 열어 확인해 주세요."},{status:409});
+    }
     const projectType=input.projectTypeId?await db.prepare("SELECT name FROM project_types WHERE id=? AND company_id=?").bind(input.projectTypeId,context.companyId).first<{name:string}>():null;
-    return Response.json({project:{id:input.id,code:stored?.code||"",name:input.name.trim(),customerName:partner?.name||input.customerName?.trim()||undefined,partnerId:input.partnerId,partnerName:partner?.name,projectTypeId:input.projectTypeId,projectTypeName:projectType?.name,description:input.description?.trim()||undefined,referenceCode:input.referenceCode?.trim()||undefined,visibility:input.visibility||"company",sharedOrganizationIds:organizationIds,startDate:input.startDate,endDate:input.endDate,status:stored?.status||access.project.status,updatedAt:now}});
+    return Response.json({project:{id:input.id,code:stored?.code||"",name:input.name.trim(),customerName:stored.customerName??"",partnerId:stored.partnerId??"",partnerName:stored.partnerName??"",projectTypeId:input.projectTypeId,projectTypeName:projectType?.name,description:input.description?.trim()||undefined,referenceCode:input.referenceCode?.trim()||undefined,visibility:input.visibility||"company",sharedOrganizationIds:organizationIds,startDate:input.startDate,endDate:input.endDate,status:stored?.status||access.project.status,updatedAt:now}});
   } catch(error) {
     const contextResponse=contextErrorResponse(error);if(contextResponse)return contextResponse;
     console.error("Project update failed",error);
