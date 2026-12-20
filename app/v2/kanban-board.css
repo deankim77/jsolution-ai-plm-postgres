@@ -1,0 +1,47 @@
+.wv2-content:has(> .board-toolbar):not(:has(.wv2-gantt-fullscreen[aria-pressed="true"])) {
+  grid-template-rows: 64px 42px auto minmax(0,1fr);
+}
+.wv2-content > .board-toolbar {
+  flex-wrap: wrap;
+  min-height: 46px;
+  padding-block: 7px;
+  gap: 6px;
+}
+.wv2-content .board-toolbar > :is(button,select,input,.wv2-result-count) {white-space: nowrap; flex-shrink: 0}
+.wv2-content .board-toolbar > :is(select,input) {
+  height: 30px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  font-size: var(--v2-font-size-control);
+  padding: 0 7px;
+  border-radius: 5px;
+}
+.board-toolbar .board-owners .popover.columns {max-height: 40vh; overflow: auto}
+.board-toolbar .board-owners .popover.columns label {width: auto; cursor: pointer}
+.board-toolbar .board-owners .popover.columns input {flex: none; width: auto}
+.board-toolbar .board-owners > button.active {color: var(--teal-dark); background: var(--soft)}
+.wv2-kanban article .board-counts, .board-counts > span, .board-person > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wv2-kanban article .board-counts {gap: 10px; color: var(--muted); font-weight: 500}
+.wv2-kanban article .board-person {align-items: center; flex-wrap: wrap; gap: 4px}
+.board-person i {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--teal-dark);
+  background: var(--soft);
+  font-size: var(--v2-font-size-caption);
+  font-style: normal;
+  font-weight: 700;
+}
+.board-person time {margin-left: auto; white-space: nowrap}
+.board-person strong {font-size: var(--v2-font-size-caption); color: var(--teal-dark)}
+.delayed .board-person :is(time,strong) {color: #b42318}
+.wv2-content .wv2-toolbar.board-toolbar > button:not(.wv2-add) {font-size: var(--v2-font-size-control)}
+.wv2-content .board-toolbar > label {min-width: 170px}
