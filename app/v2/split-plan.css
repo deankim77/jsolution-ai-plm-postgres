@@ -33,7 +33,7 @@
 .plan-detail fieldset {min-width:0;padding:10px;border:1px solid var(--v2-border-color);border-radius:var(--v2-radius-sm)}
 .plan-detail label,.plan-detail small {display:block}
 .plan-detail :is(select,input:not([type=checkbox])) {display:block;width:100%;margin-top:4px}
-.plan-detail .plan-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plan-detail .plan-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
 .plan-detail .plan-outputs {display:grid;grid-template-columns:minmax(150px,1fr) 76px 104px;gap:4px;overflow:auto}
 .plan-detail .output-line,.plan-detail article {display:flex;align-items:center;gap:4px;min-height:42px}
 .plan-detail .output-line select {flex:1}
@@ -48,3 +48,11 @@
 .plan-split .plan-title button.plan-expand {background:var(--v2-color-primary-dark,#086c66);color:var(--v2-surface-content,#fff)}
 .plan-split .plan-list tr[data-current=true] td {background:transparent}
 .plan-split .plan-list td:nth-child(3) {font-weight:600}
+
+.plan-detail .plan-pair > label {min-width:0;margin:4px 0}
+.plan-detail .plan-criteria {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+.plan-detail .plan-criteria label {
+  display:inline-flex;align-items:center;gap:4px;margin:0;min-height:24px;
+  cursor:pointer;white-space:nowrap;
+}
+.plan-detail .plan-criteria input[type=checkbox] {margin:0;flex:none}
