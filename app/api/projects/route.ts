@@ -1,3 +1,5 @@
+import {writeReferences} from "../../../lib/wbs-references";
+import type {SourceRef} from "../../../lib/wbs-builder";
 import {projectStandardResolver} from "../../../db/deliverable-standard";
 import {templateTypeOf} from "../../../lib/template-type";
 import {invalidateProjectMaster,projectMasterRevision} from "../../../lib/project-master-cache";
@@ -22,7 +24,7 @@ type ProjectInput = {
   sharedOrganizationIds?: string[];
   members?: Array<{ userId: string; projectRole: string }>;
 };
-type TemplateDefinition={roles?:string[];wbs?:Array<{id?:string;parentId?:string;level?:number;kind?:string;name?:string;taskType?:string;durationDays?:number;predecessor?:string;role?:string;completionActor?:string;completionCriteria?:string;deliverable?:string;deliverableCategory?:string;deliverableRequired?:boolean;deliverableDocumentKind?:"document"|"drawing";deliverables?:Array<{masterCode?:string;name:string;type?:string;required?:boolean;documentKind?:"document"|"drawing"}>}>};
+type TemplateDefinition={roles?:string[];wbs?:Array<{refs?:SourceRef[];id?:string;parentId?:string;level?:number;kind?:string;name?:string;taskType?:string;durationDays?:number;predecessor?:string;role?:string;completionActor?:string;completionCriteria?:string;deliverable?:string;deliverableCategory?:string;deliverableRequired?:boolean;deliverableDocumentKind?:"document"|"drawing";deliverables?:Array<{masterCode?:string;name:string;type?:string;required?:boolean;documentKind?:"document"|"drawing"}>}>};
 type ProjectListCache={revision:number;expiresAt:number;data:{projects:unknown[]}};
 
 // D1 statements are supplied by the Cloudflare runtime and intentionally kept opaque here.
@@ -120,6 +122,12 @@ export async function POST(request: Request) {
   const definition=JSON.parse(version.definition) as TemplateDefinition & {templateType?:string};
   if(templateTypeOf(definition)==="gate")return Response.json({error:"새 프로젝트에는 일반 프로젝트 템플릿을 선택해 주세요."},{status:400});
   const taskIds=new Map((definition.wbs??[]).map((task,index)=>[task.id||String(index+1),crypto.randomUUID()]));
+  const snapshot={templateName:version.template_name,version:version.version,definition};
+  const rowsForRefs=definition.wbs??[];
+  let projectSnapshot:string;
+  try{
+    projectSnapshot=writeReferences(snapshot,rowsForRefs.map((row,i)=>({clientKey:row.id||String(i+1),refs:row.refs})),taskIds,rowsForRefs.map(row=>row.kind==="summary"))??JSON.stringify(snapshot);
+  }catch{return Response.json({error:"템플릿 Gate 연결 정보를 확인해 주세요."},{status:400})}
   const calendar=await db.prepare("SELECT id,working_days AS workingDays FROM work_calendars WHERE company_id=? AND is_default=1").bind(context.companyId).first<{id:string;workingDays:string}>();
   const workingDays=new Set<number>((()=>{try{return JSON.parse(calendar?.workingDays||"[1,2,3,4,5]") as number[]}catch{return [1,2,3,4,5]}})());
   const holidayRows=calendar?await db.prepare("SELECT holiday_date AS date FROM calendar_holidays WHERE calendar_id=?").bind(calendar.id).all():{results:[]};
@@ -133,7 +141,7 @@ export async function POST(request: Request) {
     db.prepare(`INSERT INTO projects
       (id, company_id, template_version_id, code, name, customer_name, partner_id, project_type_id, start_date, end_date, status, template_snapshot, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'preparing', ?, ?, ?)`)
-      .bind(projectId, context.companyId, version.id, projectCode, input.name!.trim(), input.customerName?.trim() || null,input.partnerId||null,input.projectTypeId||null, input.startDate, input.endDate, JSON.stringify({ templateName:version.template_name, version:version.version, definition:JSON.parse(version.definition) }), now, now),
+      .bind(projectId, context.companyId, version.id, projectCode, input.name!.trim(), input.customerName?.trim() || null,input.partnerId||null,input.projectTypeId||null, input.startDate, input.endDate, projectSnapshot, now, now),
     db.prepare("INSERT INTO project_profiles (project_id,description,reference_code,visibility,updated_at) VALUES (?,?,?,?,?)")
       .bind(projectId,input.description?.trim()||null,input.referenceCode?.trim()||null,input.visibility||"company",now),
     ...(input.visibility==="restricted"?(input.sharedOrganizationIds??[]):[]).map(organizationId=>db.prepare("INSERT OR IGNORE INTO project_shares (project_id,organization_id,created_at) VALUES (?,?,?)").bind(projectId,organizationId,now)),

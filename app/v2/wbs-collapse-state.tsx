@@ -17,13 +17,13 @@ const readStored=()=>{
   try{const raw=window.localStorage.getItem(STORAGE_KEY);const parsed=raw?JSON.parse(raw):[];return new Set<string>(Array.isArray(parsed)?parsed.filter(value=>typeof value==="string"):[])}catch{return new Set<string>()}
 };
 
-export function useSharedWbsCollapse(tasks:WbsHierarchyItem[]){
+export function useSharedWbsCollapse(tasks:WbsHierarchyItem[],localOnly=false){
   const summaryIds=useMemo(()=>new Set(tasks.filter(task=>task.kind==="summary").map(task=>task.id)),[tasks]);
-  const [collapsed,setCollapsed]=useState<Set<string>>(()=>readStored());
-  useEffect(()=>{const sync=()=>setCollapsed(readStored());window.addEventListener(EVENT_NAME,sync);return()=>window.removeEventListener(EVENT_NAME,sync)},[]);
-  useEffect(()=>{setCollapsed(current=>{const next=new Set([...current].filter(id=>summaryIds.has(id)));if(next.size===current.size&&[...next].every(id=>current.has(id)))return current;try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify([...next]))}catch{}return next})},[summaryIds]);
-  const commit=useCallback((next:Set<string>)=>{setCollapsed(next);try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify([...next]));window.dispatchEvent(new Event(EVENT_NAME))}catch{}},[]);
-  const toggle=useCallback((id:string)=>{setCollapsed(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify([...next]));window.dispatchEvent(new Event(EVENT_NAME))}catch{}return next})},[]);
+  const [collapsed,setCollapsed]=useState<Set<string>>(()=>localOnly?new Set<string>():readStored());
+  useEffect(()=>{if(localOnly)return;const sync=()=>setCollapsed(readStored());window.addEventListener(EVENT_NAME,sync);return()=>window.removeEventListener(EVENT_NAME,sync)},[localOnly]);
+  useEffect(()=>{setCollapsed(current=>{const next=new Set([...current].filter(id=>summaryIds.has(id)));if(next.size===current.size&&[...next].every(id=>current.has(id)))return current;if(!localOnly)try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify([...next]))}catch{}return next})},[summaryIds,localOnly]);
+  const commit=useCallback((next:Set<string>)=>{setCollapsed(next);if(!localOnly)try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify([...next]));window.dispatchEvent(new Event(EVENT_NAME))}catch{}},[localOnly]);
+  const toggle=useCallback((id:string)=>{setCollapsed(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);if(!localOnly)try{window.localStorage.setItem(STORAGE_KEY,JSON.stringify([...next]));window.dispatchEvent(new Event(EVENT_NAME))}catch{}return next})},[localOnly]);
   const collapseAll=useCallback(()=>commit(new Set(summaryIds)),[commit,summaryIds]);
   const expandAll=useCallback(()=>commit(new Set()),[commit]);
   return {collapsed,toggle,collapseAll,expandAll};

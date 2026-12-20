@@ -9,7 +9,7 @@ import "./wbs-builder.css";
 
 type Project={id:string;name:string;startDate:string;code:string};
 type Template={id:string;versionId:string;version:string;status:string;name:string;code:string;definition:{templateType?:string;wbs?:SourceRow[]}};
-type Props={project:Project;projects:Project[];tasks:Task[];roles:string[];saving:boolean;notice:string;dirty:boolean;
+type Props={templateMode?:boolean;project:Project;projects:Project[];tasks:Task[];roles:string[];saving:boolean;notice:string;dirty:boolean;
  onSave:()=>void;onChange:(rows:Task[])=>void;confirm:(title:string,message:string,danger?:boolean)=>Promise<boolean>};
 const mime="application/x-jsolution-wbs";
 const empty:Source={id:"",name:"",gate:false,rows:[]};
@@ -20,12 +20,12 @@ async function read(url:string,signal:AbortSignal){
  if(!response.ok)throw Error(data.error||"불러오지 못했습니다.");
  return data;
 }
-export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onSave,onChange,confirm}:Props){
+export function WbsBuilder({templateMode=false,project,projects,tasks,roles,saving,notice,dirty,onSave,onChange,confirm}:Props){
  const [templates,setTemplates]=useState<Template[]>([]),[kind,setKind]=useState("gate"),[choice,setChoice]=useState("");
  const [other,setOther]=useState<Source>(empty),[error,setError]=useState(""),[loading,setLoading]=useState(false);
  const [selected,select]=useState(""),[checked,check]=useState(new Set<string>()),[folded,fold]=useState(new Set<string>());
  const [query,search]=useState(""),[message,say]=useState(""),[over,mark]=useState("");
- const {collapsed,toggle:flip,collapseAll,expandAll}=useSharedWbsCollapse(tasks);
+ const {collapsed,toggle:flip,collapseAll,expandAll}=useSharedWbsCollapse(tasks,templateMode);
  const current=tasks.find(t=>t.id===selected);
  const options=kind==="existing"?projects.filter(p=>p.id!==project.id):templates.filter(t=>templateTypeOf(t.definition)===kind);
  const picked=options.find(t=>t.id===choice)??options[0];
@@ -79,8 +79,15 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
    if(update(()=>arrange(tasks.filter(t=>t.id!==task.id)),"삽입을 해제했습니다. 변경 저장을 눌러 반영하세요.")&&selected===task.id)select("");
  }
  function insert(keys:Set<string>,id:string,where:Placement|"link"){
-   if(update(()=>applySource(tasks,source,keys,id,where,project.startDate,roles),where==="link"?"기존 업무를 연결했습니다.":"선택한 업무를 삽입했습니다.")){
+   if(update(()=>applySource(tasks,source,keys,id,where,project.startDate,roles,templateMode),where==="link"?"기존 업무를 연결했습니다.":"선택한 업무를 삽입했습니다.")){
      check(new Set());if(where==="inside"&&collapsed.has(id))flip(id);
+   }
+ }
+ async function replaceDraft(){
+   if(!source.rows.length||loading||error)return;
+   if(tasks.length&&!await confirm("표준 WBS 교체",source.name+" 전체로 편집 중인 WBS를 교체할까요? 원본과 템플릿 기본 정보는 유지됩니다.",true))return;
+   if(update(()=>applySource([],source,new Set(tree.map(t=>t.id)),"","end","",roles,true),"복사했습니다. 상세 편집에서 확인 후 저장하세요.")){
+     select("");check(new Set());expandAll();
    }
  }
  const position:Placement=!current?"end":current.kind==="summary"?"inside":"after";
@@ -130,8 +137,13 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
  const hidden=new Set<string>();
  return <div className="wv2-builder" inert={saving}>
   <section aria-label="현재 WBS">
-   <header><div><small>CURRENT WBS</small><strong>{project.name}</strong></div>
-    <button className="primary" onClick={onSave} disabled={saving}><Check size={18}/>{saving?"저장 중":"변경 저장"}</button></header>
+   <header><div><small>{templateMode?"TEMPLATE WBS":"CURRENT WBS"}</small><strong>{project.name}</strong></div>
+    <button className="primary" onClick={onSave} disabled={saving}><Check size={18}/>{saving?"저장 중":templateMode?"상세 편집으로":"변경 저장"}</button></header>
+   {templateMode&&<div className="builder-tools">
+     <button aria-pressed={kind==="existing"} onClick={()=>{setKind("existing");reset("")}}>기존 프로젝트 복사</button>
+     <button aria-pressed={kind==="project"} onClick={()=>{setKind("project");reset("")}}>유사 템플릿 불러오기</button>
+     <button disabled={loading||!!error||!tree.length} onClick={replaceDraft}>오른쪽 WBS 전체 복사</button>
+   </div>}
    <div className="builder-tools">
     <button onClick={()=>add(false)}><Plus size={18}/>업무</button><button onClick={()=>add(true)}><FolderPlus size={18}/>그룹</button>
     <button disabled={!current} title="위로" onClick={()=>shift(-1)}><ArrowUp size={18}/></button>
@@ -152,11 +164,11 @@ export function WbsBuilder({project,projects,tasks,roles,saving,notice,dirty,onS
      {t.refs?.map(r=>r.mode==="link"?unlinkButton(t,r):<button type="button" className="builder-unlink" key={r.source+":"+r.item}
        title={r.title+" 삽입 해제"} aria-label={t.wbsCode+" "+t.name+" 삽입 해제"}
        onClick={e=>{e.stopPropagation();void undoInsertion(t,r)}}><Undo2 size={18}/>삽입 해제</button>)}
-     <small>{t.kind==="summary"?"그룹":t.taskType==="gate"?"Gate":t.assigneeName}</small>
+     <small>{t.kind==="summary"?"그룹":t.taskType==="gate"?"Gate":templateMode?t.roleCode:t.assigneeName}</small>
     </div>)}
     <div className="builder-end" data-drop={over==="end"?"inside":""} onClick={()=>select("")} onDragOver={e=>{e.preventDefault();mark("end")}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,"","end")}>{tasks.length?"맨 끝에 추가":"오른쪽에서 업무를 끌어오거나 새 그룹을 추가하세요."}</div>
    </div>
-   <footer role="status">{notice||message||(current?current.name+" · "+(position==="inside"?"그룹 안에 삽입":"아래에 삽입"):"행 사이에 삽입 · 그룹에 놓으면 하위 추가")}<b>{dirty?"저장 전":tasks.length+"개 항목"}</b></footer>
+   <footer role="status">{notice||(templateMode?message.replace("변경 저장","상세 편집에서 저장"):message)||(current?current.name+" · "+(position==="inside"?"그룹 안에 삽입":"아래에 삽입"):"행 사이에 삽입 · 그룹에 놓으면 하위 추가")}<b>{dirty?"저장 전":tasks.length+"개 항목"}</b></footer>
   </section>
   <section aria-label="참조 WBS">
    <header><div><small>REFERENCE WBS · READ ONLY</small><strong>다른 WBS에서 가져오기</strong></div></header>
