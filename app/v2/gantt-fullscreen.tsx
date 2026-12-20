@@ -40,7 +40,7 @@ export function GanttFullscreen({title="간트 전체화면"}:{title?:string}) {
 
   const label = active ? "전체화면 종료" : "전체화면";
   return <button type="button" className="wv2-gantt-fullscreen" aria-pressed={active}
-    title={active ? "전체화면 종료 (Esc)" : title}
+    data-v2-tip={active ? "전체화면 종료 (Esc)" : title}
     onClick={event => {
       if (active) {
         leave();

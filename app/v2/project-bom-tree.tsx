@@ -54,7 +54,7 @@ export function ProjectBomTree({parts,links,expansion,onChange}:{
         </span><span className="v2-list-cell">{part.name}</span></>;
         return <tr key={path} className={depth===0?"project-bom-root":undefined}>
           <td>
-            <div className="project-bom-indent" style={{paddingLeft:depth*20}} title={part.name}>
+            <div className="project-bom-indent" style={{paddingLeft:depth*20}} data-v2-tip={part.name}>
               {hasChildren?<button type="button" aria-expanded={expanded}
                 aria-label={part.name+(expanded?" 접기":" 펼치기")} onClick={()=>toggle(path,expanded)}>
                 {expanded?<ChevronDown size={18}/>:<ChevronRight size={18}/>}{name}

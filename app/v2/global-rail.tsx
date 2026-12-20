@@ -63,7 +63,7 @@ export default function GlobalRail({onSearch,onView,active,onProjectPlmViewChang
   const renderItem=(item:RailItem)=>{
     const Icon=item.icon;
     const action=item.label==="통합검색"?onSearch:item.action;
-    return <button key={item.label} className={item.view&&active===item.view?"active":""} onClick={action||(()=>item.view&&onView(item.view))} title={item.label}><Icon style={iconStyle}/><span>{item.label}</span></button>;
+    return <button key={item.label} className={item.view&&active===item.view?"active":""} onClick={action||(()=>item.view&&onView(item.view))} data-v2-tip={item.label} aria-label={item.label}><Icon style={iconStyle}/><span>{item.label}</span></button>;
   };
   return <><aside className="wv2-rail"><button className="wv2-brand">J</button>{primaryNav.map(renderItem)}<div className="wv2-rail-spacer"/>{personalNav.map(renderItem)}</aside>{mounted&&<><ProjectPlmTabsBridge requestedView={projectWbsView} onOpenProjectTask={onOpenProjectTask} resetKey={projectWbsResetKey} onActiveChange={onProjectPlmViewChange} onPreviewDocument={onPreviewDocument}/><DocumentPreviewOverlayBridge/><BomCentralTabBridge/>{features.partBom&&<BomEditorCommandBridge/>}</>}</>;
 }

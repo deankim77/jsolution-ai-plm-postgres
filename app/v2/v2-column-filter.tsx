@@ -18,7 +18,7 @@ function ColumnPopover({label,summary,active,onOpen,children}:{label:string;summ
     return()=>{window.removeEventListener("resize",dismiss);window.removeEventListener("scroll",scroll,true)};
   },[open]);
   return <>
-    <button type="button" className={`v2-column-select${active?" active":""}`} popoverTarget={id} aria-label={label+" 필터"} aria-expanded={open} title={summary} onClick={event=>{
+    <button type="button" className={`v2-column-select${active?" active":""}`} popoverTarget={id} aria-label={label+" 필터"} aria-expanded={open} data-v2-tip={summary} onClick={event=>{
       const rect=event.currentTarget.getBoundingClientRect(),width=Math.min(288,window.innerWidth-16);
       const below=window.innerHeight-rect.bottom-12,above=below<160&&rect.top>below;
       const height=Math.max(80,Math.min(360,above?rect.top-12:below));

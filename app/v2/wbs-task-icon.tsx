@@ -18,7 +18,5 @@ export function WbsTaskIcon({task,children}:{task:GateIconTask;children?:ReactNo
   const Icon=type==="linked"?Link2:Diamond;
   const labels=task.refs?.map(ref=>(ref.mode==="link"?"Gate 연결":"Gate 프로세스에서 삽입")+" · "+ref.title);
   const title=labels?.join("\n")||"Gate 승인 업무";
-  return <Icon className={"wv2-task-icon is-"+type} size={18} role="img" aria-label={title}>
-    <title>{title}</title>
-  </Icon>;
+  return <Icon className={"wv2-task-icon is-"+type} size={18} role="img" aria-label={title} data-v2-tip={title}/>;
 }

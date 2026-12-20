@@ -1,0 +1,32 @@
+.workspace-hint[role="tooltip"] {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, 100vw - 32px);
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: var(--v2-surface-tooltip, #172b40);
+  color: white;
+  font: 500 var(--v2-font-size-caption, 12px)/1.45 system-ui, sans-serif;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 6px #10233826;
+}
+.workspace-hint > span {
+  position: absolute;
+  top: 100%;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.workspace-hint[data-below="true"] > span {top: 0}
+:where(button, a[href], summary, select, [role="button"], [role="tab"], [role="menuitem"],
+  input:is([type="button"],[type="submit"],[type="checkbox"],[type="radio"]), label:has(input:is([type="checkbox"],[type="radio"]))) {cursor:pointer}
+:where(textarea, input:not([type]), input:is([type="text"],[type="search"],[type="email"],[type="password"],[type="number"]), [contenteditable="true"]) {cursor:text}
+body [draggable="true"]:not(a,img) {cursor:grab}
+body [draggable="true"]:not(a,img):active {cursor:grabbing}
+body :is(button,select,input,textarea,[role="button"]):is(:disabled,[aria-disabled="true"]) {cursor:not-allowed}
+body :is(.pbw-part-detail-row, .plan-list tbody tr, [role="link"], [role="option"]) {cursor:pointer}
