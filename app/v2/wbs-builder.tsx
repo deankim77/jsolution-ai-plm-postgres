@@ -87,7 +87,7 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
    if(!source.rows.length||loading||error)return;
    if(tasks.length&&!await confirm("표준 WBS 교체",source.name+" 전체로 편집 중인 WBS를 교체할까요? 원본과 템플릿 기본 정보는 유지됩니다.",true))return;
    if(update(()=>applySource([],source,new Set(tree.map(t=>t.id)),"","end","",roles,true),"복사했습니다. 상세 편집에서 확인 후 저장하세요.")){
-     select("");check(new Set());expandAll();
+     select("");setMarked(new Set());check(new Set());expandAll();
    }
  }
  const position:Placement=!current?"end":current.kind==="summary"?"inside":"after";
@@ -98,7 +98,40 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
      if(collapsed.has(selected))flip(selected);select(items[0].id);
    }
  }
+ // Keep deletion independent of the active insertion target and reference selection.
+ const [marked,setMarked]=useState(new Set<string>());
+ const deleting=new Set<string>(),partial=new Set<string>();
+ if(templateMode){
+   for(let i=tasks.length-1;i>=0;i--){
+     const t=tasks[i];
+     if(t.kind==="task"){
+       if(marked.has(t.id))deleting.add(t.id);
+       continue;
+     }
+     const children=tasks.slice(i+1,blockEnd(tasks,i)).filter(child=>child.level===t.level+1);
+     if(children.length&&children.every(child=>deleting.has(child.id)))deleting.add(t.id);
+     else if(children.some(child=>deleting.has(child.id)||partial.has(child.id)))partial.add(t.id);
+   }
+ }
+ function markBranch(t:Task,enabled:boolean){
+   const i=tasks.indexOf(t),next=new Set(marked);
+   for(const row of tasks.slice(i,blockEnd(tasks,i))){
+     if(row.kind==="task")enabled?next.add(row.id):next.delete(row.id);
+   }
+   setMarked(next);
+ }
+ const allMarked=tasks.length>0&&deleting.size===tasks.length;
  async function remove(){
+   if(templateMode&&deleting.size){
+     const groups=tasks.filter(t=>deleting.has(t.id)&&t.kind==="summary").length;
+     const warning="업무 "+(deleting.size-groups)+"개와 그룹 "+groups+"개를 템플릿 초안에서 삭제할까요? 비게 되는 그룹도 포함됩니다.";
+     if(!await confirm("선택 삭제",warning,true))return;
+     if(update(()=>arrange(tasks.filter(t=>!deleting.has(t.id))),deleting.size+"개 항목을 삭제했습니다.")){
+       setMarked(new Set());
+       if(deleting.has(selected))select("");
+     }
+     return;
+   }
    if(!current)return;
    const i=tasks.indexOf(current),end=blockEnd(tasks,i);
    if(!await confirm("WBS 삭제",current.name+" 포함 "+(end-i)+"개 항목을 삭제할까요?",true))return;
@@ -139,23 +172,21 @@ export function WbsBuilder({templateMode=false,project,projects,tasks,roles,savi
   <section aria-label="현재 WBS">
    <header><div><small>{templateMode?"TEMPLATE WBS":"CURRENT WBS"}</small><strong>{project.name}</strong></div>
     <button className="primary" onClick={onSave} disabled={saving}><Check size={18}/>{saving?"저장 중":templateMode?"상세 편집으로":"변경 저장"}</button></header>
-   {templateMode&&<div className="builder-tools">
-     <button aria-pressed={kind==="existing"} onClick={()=>{setKind("existing");reset("")}}>기존 프로젝트 복사</button>
-     <button aria-pressed={kind==="project"} onClick={()=>{setKind("project");reset("")}}>유사 템플릿 불러오기</button>
-     <button disabled={loading||!!error||!tree.length} onClick={replaceDraft}>오른쪽 WBS 전체 복사</button>
-   </div>}
-   <div className="builder-tools">
+   <div className={templateMode?"builder-tools template-actions":"builder-tools"}>
+    {templateMode&&<button disabled={loading||!!error||!tree.length} onClick={replaceDraft}>오른쪽 WBS 전체 복사</button>}
     <button onClick={()=>add(false)}><Plus size={18}/>업무</button><button onClick={()=>add(true)}><FolderPlus size={18}/>그룹</button>
     <button disabled={!current} title="위로" onClick={()=>shift(-1)}><ArrowUp size={18}/></button>
     <button disabled={!current} title="아래로" onClick={()=>shift(1)}><ArrowDown size={18}/></button>
-    <button disabled={!current} title="선택 삭제" onClick={remove}><Trash2 size={18}/></button>
+    <button disabled={!current&&!deleting.size} title="선택 삭제" onClick={remove}><Trash2 size={18}/>{templateMode&&(deleting.size?"삭제 ("+deleting.size+")":"삭제")}</button>
     <button onClick={collapseAll}>모두 접기</button><button onClick={expandAll}>모두 펼치기</button>
+    {templateMode&&<button disabled={!tasks.length} onClick={()=>setMarked(allMarked?new Set():new Set(tasks.map(t=>t.id)))}>{allMarked?"전체 해제":"전체 선택"}</button>}
    </div>
    <div className="builder-scroll">
     {filterCollapsedWbs(tasks,collapsed).map(t=><div key={t.id} className="builder-row" data-active={t.id===selected} data-drop={over.startsWith(t.id+"/")?over.split("/")[1]:""}
      style={{paddingInlineStart:8+18*(t.level-1)}} onClick={()=>select(t.id===selected?"":t.id)}
      draggable={!saving&&editing!==t.id} onDragStart={e=>{e.dataTransfer.setData(mime,t.id);e.dataTransfer.effectAllowed="move"}} onDragEnd={()=>mark("")}
      onDragOver={e=>{e.preventDefault();mark(t.id+"/"+zone(e,t))}} onDragLeave={()=>mark("")} onDrop={e=>drop(e,t.id,zone(e,t))}>
+     {templateMode&&<input type="checkbox" aria-label={t.wbsCode+" "+t.name+" 삭제 선택"} checked={deleting.has(t.id)} ref={node=>{if(node)node.indeterminate=partial.has(t.id)}} onClick={e=>e.stopPropagation()} onChange={e=>markBranch(t,e.target.checked)}/>}
      <GripVertical size={18}/>
      {t.kind==="summary"?<button title="그룹 접기 또는 펼치기" onClick={e=>{e.stopPropagation();flip(t.id)}}><WbsCollapseChevron collapsed={collapsed.has(t.id)} size={18}/></button>:<WbsTaskIcon task={t}><span className="builder-dot"/></WbsTaskIcon>}
      <b>{t.wbsCode}</b>
