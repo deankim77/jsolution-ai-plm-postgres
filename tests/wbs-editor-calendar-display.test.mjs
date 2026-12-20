@@ -13,7 +13,7 @@ function compile(path,imports){
 test("WBS 편집 표는 15개 열을 한 colgroup으로 관리하고 긴 Gate 코드를 별도 한 줄 영역에 표시한다",()=>{
   const collapse={useSharedWbsCollapse:()=>({collapsed:new Set(),toggle:()=>{},collapseAll:()=>{},expandAll:()=>{}}),filterCollapsedWbs:tasks=>tasks,WbsHierarchyControls:()=>null,WbsCollapseChevron:()=>null};
   const icons=new Proxy({},{get:()=>()=>null});
-  const Editor=compile("app/v2/advanced-wbs-editor.tsx",{"./wbs-collapse-state":collapse,"lucide-react":icons}).AdvancedWbsEditor;
+  const Editor=compile("app/v2/advanced-wbs-editor.tsx",{"./wbs-collapse-state":collapse,"../../lib/wbs-builder":{linkedGateSuffix:()=>""},"./wbs-task-icon":{WbsTaskIcon:()=>null},"lucide-react":icons}).AdvancedWbsEditor;
   const props={tasks:[{id:"g",wbsCode:"G1",level:1,kind:"summary",name:"착수",taskType:"normal",durationDays:0,deliverables:[]},{id:"r",wbsCode:"G1-REVIEW",level:2,kind:"task",name:"긴 단계 승인 업무",taskType:"gate",durationDays:1,deliverables:[]}],roles:[],members:[],patchTask:()=>{},onAdd:()=>{},onAddRelated:()=>{},onMove:()=>{},onIndent:()=>{},onDuplicate:()=>{},onRemove:()=>{},onSave:()=>{},saving:false,notice:""};
   const html=SSR.renderToStaticMarkup(React.createElement(Editor,props));
   const cols=html.match(/<colgroup>(.*?)<\/colgroup>/)[1];
@@ -42,4 +42,28 @@ test("한국 새벽의 오늘은 UTC 전날이 아닌 현지 날짜이며 원형
     assert(today.includes("font-weight:800"));
     assert(today.includes("var(--v2-color-primary)"));
   }finally{globalThis.Date=RealDate;if(previousTZ===undefined)delete process.env.TZ;else process.env.TZ=previousTZ;}
+});
+
+test("목록과 상세 패널은 동일한 계획 편집 잠금을 적용하고 상태 및 실적 입력은 유지한다",()=>{
+  const task={id:"1",wbsCode:"1.1",kind:"task",name:"설계",durationDays:1,deliverables:[],status:"active"};
+  const {ListView}=compile("app/v2/wbs-inline-views.tsx",{
+    "./wbs-task-icon":{WbsTaskIcon:()=>null},
+    "../../lib/wbs-builder":{linkedGateSuffix:()=>""},
+    "../../lib/task-delay":{isTaskDelayed:()=>false,wbsDisplayStatus:t=>t.status},
+    "./ai-context-selection":{useAiContextSelection:()=>({has:()=>false})},
+    "./wbs-collapse-state":{filterCollapsedWbs:tasks=>tasks,useSharedWbsCollapse:()=>({collapsed:new Set()}),WbsScheduleToolbarControls:()=>null,WbsHierarchyControls:()=>null}
+  });
+  const {WorkPanel}=compile("app/v2/work-panel.tsx",{"lucide-react":{Sparkles:()=>null},"./work-panel-frame":{WorkPanelFrame:({children})=>children}});
+  for(const canEditPlan of [false,true]){
+    const props={canEditPlan,task,tasks:[task],patchTask:()=>{},tab:"detail",columns:new Set(["status","actual"])};
+    const list=SSR.renderToStaticMarkup(React.createElement(ListView,props));
+    assert(list.includes('contentEditable="'+canEditPlan+'"'));
+    assert.match(list,/<select(?![^>]*disabled)/);
+    assert.match(list,/<button[^>]*class="wv2-inline-action"[^>]*>입력/);
+    const detail=SSR.renderToStaticMarkup(React.createElement(WorkPanel,props));
+    for(const label of ["업무명","계획 시작","소요일","계획 종료"]){
+      const input=detail.split("<span>"+label+"</span>")[1].split(">")[0];
+      assert.equal(input.includes("readOnly"),!canEditPlan,label);
+    }
+  }
 });
