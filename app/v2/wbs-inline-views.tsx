@@ -1,14 +1,14 @@
 "use client";
 import {linkedGateSuffix} from "../../lib/wbs-builder";
-import {WbsTaskIcon,type GateIconTask} from "./wbs-task-icon";
+import {gateTaskKind,WbsTaskIcon,type GateIconTask} from "./wbs-task-icon";
 
 import {isTaskDelayed,wbsDisplayStatus} from "../../lib/task-delay";
 import "./work-calendar.css";
 import {shiftBusinessDate,toBusinessDate,endFromDuration} from "./business-calendar";
 import {localCalendarDate} from "../../lib/local-calendar-date";
 
-import {useState,type ComponentType,type CSSProperties,type ReactNode} from "react";
-import {AlertTriangle,ChevronLeft,ChevronRight,FileText,Plus} from "lucide-react";
+import {useMemo,useState,type ComponentType,type CSSProperties,type ReactNode} from "react";
+import {AlertTriangle,ChevronLeft,ChevronRight,FileText,Plus,X} from "lucide-react";
 import {useAiContextSelection} from "./ai-context-selection";
 import {filterCollapsedWbs,useSharedWbsCollapse,WbsCollapseChevron,WbsHierarchyControls,WbsScheduleToolbarControls} from "./wbs-collapse-state";
 
@@ -74,7 +74,11 @@ export function CalendarView({tasks,onSelect,onAdd,canAdd,projectId,onChanged,co
 }){
   const today=localCalendarDate();
   const [anchor,setAnchor]=useState(()=>parseDay(today));
-  const [week,setWeek]=useState(false);
+  const [period,setPeriod]=useState(1);
+  const [selected,selectDate]=useState("");
+  const week=period===0, multi=period>1;
+  const periods:Record<number,string>={0:"주간",1:"월간",3:"3개월",6:"6개월",12:"연간"};
+  const weekdays=["월","화","수","목","금","토","일"];
   const [mode,setMode]=useState("end");
   const [expanded,setExpanded]=useState("");
   const [saving,setSaving]=useState(false);
@@ -84,8 +88,35 @@ export function CalendarView({tasks,onSelect,onAdd,canAdd,projectId,onChanged,co
   const start=addDays(first,-((new Date(first).getUTCDay()+6)%7));
   const weeks=week?1:Math.ceil((Date.UTC(year,month+1,1)-start)/(7*DAY));
   const days=Array.from({length:weeks*7},(_,i)=>formatDay(addDays(start,i)));
-  const jump=(next:number)=>{setAnchor(next);setExpanded("")};
-  const move=(step:number)=>jump(week?addDays(anchor,step*7):Date.UTC(year,month+step,1));
+  const origin=period===12?0:month;
+  const monthStart=(offset:number)=>Date.UTC(year,origin+offset,1);
+  const monthTitle=(offset:number)=>{
+    const d=new Date(monthStart(offset));
+    return d.getUTCFullYear()+"년 "+(d.getUTCMonth()+1)+"월";
+  };
+  const heading=week?days[0]+" ~ "+days[6]:period===12?year+"년":monthTitle(0)+(multi?" ~ "+monthTitle(period-1):"");
+  const unit=week?"주":period===1?"달":period===12?"해":period+"개월";
+  const from=multi?monthStart(0):start, until=multi?monthStart(period):addDays(start,days.length);
+  const byDay=useMemo(()=>{
+    const index=new Map<string,Task[]>();
+    for(const task of tasks){
+      const a=mode==="range"?task.plannedStart||task.plannedEnd:mode==="start"?task.plannedStart:task.plannedEnd;
+      const b=mode==="range"?task.plannedEnd||a:a;
+      const end=Math.min(parseDay(b),until-DAY);
+      for(let d=Math.max(from,parseDay(a));d<=end;d+=DAY){
+        const key=formatDay(d);
+        if(!index.has(key))index.set(key,[]);
+        index.get(key)!.push(task);
+      }
+    }
+    return index;
+  },[tasks,mode,from,until]);
+  const toneOf=(task:Task)=>{
+    const left=(parseDay(task.plannedEnd)-parseDay(today))/DAY;
+    return task.status==="completed"||task.progress>=100?"done":isTaskDelayed(task,today)?"late":left>=0&&left<=3?"due":task.status==="active"?"active":"planned";
+  };
+  const jump=(next:number)=>{setAnchor(next);setExpanded("");selectDate("")};
+  const move=(step:number)=>jump(week?addDays(anchor,step*7):monthStart(step*period));
   const drop=async(id:string,target:string,source:string)=>{
     const task=tasks.find(t=>t.id===id);
     if(!canAdd||saving||!task||task.draft||!task.plannedStart||!task.plannedEnd||source===target)return;
@@ -108,47 +139,90 @@ export function CalendarView({tasks,onSelect,onAdd,canAdd,projectId,onChanged,co
   };
   return <div className="work-calendar">
     <header>
-      <button aria-label={week?"이전 주":"이전 달"} onClick={()=>move(-1)}><ChevronLeft size={18}/></button>
+      <button aria-label={"이전 "+unit} onClick={()=>move(-1)}><ChevronLeft size={18}/></button>
       <button onClick={()=>jump(parseDay(today))}>오늘</button>
-      <button aria-label={week?"다음 주":"다음 달"} onClick={()=>move(1)}><ChevronRight size={18}/></button>
-      <b>{week?days[0]+" ~ "+days[6]:year+"년 "+(month+1)+"월"}</b>
-      <button aria-pressed={!week} onClick={()=>setWeek(false)}>월간</button>
-      <button aria-pressed={week} onClick={()=>setWeek(true)}>주간</button>
+      <button aria-label={"다음 "+unit} onClick={()=>move(1)}><ChevronRight size={18}/></button>
+      <b aria-live="polite">{heading}</b>
+      {[0,1,3,6,12].map(n=><button key={n} aria-pressed={period===n} onClick={()=>{setPeriod(n);jump(selected?parseDay(selected):anchor)}}>{periods[n]}</button>)}
       <select aria-label="일정 표시 기준" value={mode} onChange={e=>{setMode(e.target.value);setExpanded("")}}>
         <option value="end">마감일</option><option value="start">시작일</option><option value="range">업무 기간</option>
       </select>
       {notice&&<button role="status" onClick={()=>setNotice("")}>{notice} ×</button>}
       <aside>{[["planned","예정"],["active","진행 중"],["due","마감 3일 이내"],["late","지연"],["done","완료"]].map(([key,label])=><span className={key} key={key}>{label}</span>)}</aside>
     </header>
-    <div className="wc-scroll"><div className="wc-grid" style={{gridTemplateRows:"32px repeat("+weeks+", minmax(132px, auto))"}}>
-      {["월","화","수","목","금","토","일"].map(label=><b key={label}>{label}</b>)}
+    <div className="wc-body">
+    {multi?<div className="wc-scroll" key={heading}>
+      <div className={"wc-months wc-period-"+period}>
+        {Array.from({length:period},(_,offset)=>{
+          const base=monthStart(offset), pad=(new Date(base).getUTCDay()+6)%7;
+          return <section className="wc-month" key={base}>
+            <button className="wc-heading" data-v2-tip="월간 보기" onClick={()=>{setPeriod(1);jump(base)}}>{monthTitle(offset)}</button>
+            <div className="wc-dates">
+              {weekdays.map(label=><b key={label}>{label}</b>)}
+              {Array.from({length:(monthStart(offset+1)-base)/DAY},(_,i)=>{
+                const day=formatDay(addDays(base,i)), items=byDay.get(day)??[];
+                const gate=items.find(t=>gateTaskKind(t)==="gate");
+                const preview=gate||items[0];
+                const second=period===3?items.find(t=>t!==preview):undefined;
+                const tones=Array.from(new Set(items.map(toneOf)));
+                return <button key={day} className="wc-date" style={i===0?{gridColumnStart:pad+1}:undefined}
+                  aria-pressed={selected===day} aria-current={day===today?"date":undefined}
+                  aria-label={day+" 업무 "+items.length+"건"+(gate?" · Gate":"")}
+                  data-v2-tip={preview?displayTaskTitle(preview)+(items.length>1?" 외 "+(items.length-1)+"건":""):undefined}
+                  onClick={()=>selectDate(day)}>
+                  <time>{i+1}</time>
+                  {gate&&<i className="wc-gate" aria-hidden="true"/>}
+                  {preview&&<span className="wc-count">{items.length}</span>}
+                  {period===3&&preview?<><span className={"wc-preview "+toneOf(preview)}>{displayTaskName(preview)}</span>
+                    {second&&<span className={"wc-preview wc-second "+toneOf(second)}>{displayTaskName(second)}</span>}</>:
+                    <span className="wc-dots">{tones.map(t=><i key={t} className={t}/>)}</span>}
+                </button>
+              })}
+            </div>
+          </section>
+        })}
+      </div>
+    </div>:<div className="wc-scroll" key={heading}><div className="wc-grid" style={{gridTemplateRows:"32px repeat("+weeks+", minmax(132px, auto))"}}>
+      {weekdays.map(label=><b key={label}>{label}</b>)}
       {days.map(day=>{
-        const items=tasks.filter(t=>mode==="start"?t.plannedStart===day:mode==="range"?
-          (t.plannedStart||t.plannedEnd||"")<=day&&(t.plannedEnd||t.plannedStart||"")>=day:t.plannedEnd===day);
+        const matches=byDay.get(day)??[];
+        const items=!week&&matches.length>3?[...matches].sort((a,b)=>Number(b.taskType==="gate")-Number(a.taskType==="gate")):matches;
         const limit=week||expanded===day?items.length:3;
         return <section key={day} className={day===today?"today":!week&&day.slice(0,7)!==formatDay(first).slice(0,7)?"outside":""}
           onDragOver={e=>{if(canAdd&&e.dataTransfer.types.includes("application/x-wbs-calendar"))e.preventDefault()}}
           onDrop={e=>{e.preventDefault();const [source,id]=e.dataTransfer.getData("application/x-wbs-calendar").split("|");if(days.includes(source))void drop(id,day,source)}}
           onDoubleClick={e=>{if(canAdd&&e.target===e.currentTarget)onAdd(day)}}>
           <div>{canAdd&&<button aria-label={day+" 업무 추가"} onClick={()=>onAdd(day)}><Plus size={18}/></button>}
-            <time aria-current={day===today?"date":undefined}>{week?day.slice(5).replace("-","/"):Number(day.slice(-2))}</time>
+            <button aria-label={day+" 업무 보기"} onClick={()=>selectDate(day)}><time aria-current={day===today?"date":undefined}>{week?day.slice(5).replace("-","/"):Number(day.slice(-2))}</time></button>
           </div>
           {items.slice(0,limit).map(task=>{
-            const left=(parseDay(task.plannedEnd)-parseDay(today))/DAY;
-            const tone=task.status==="completed"||task.progress>=100?"done":isTaskDelayed(task,today)?"late":left>=0&&left<=3?"due":task.status==="active"?"active":"planned";
+            const tone=toneOf(task);
             const person=task.assigneeName||"미배정";
             return <button key={task.id} className={"wc-item "+tone} onClick={()=>onSelect(task.id)}
               draggable={canAdd&&!saving&&!task.draft&&!!task.plannedStart&&!!task.plannedEnd}
               onDragStart={e=>e.dataTransfer.setData("application/x-wbs-calendar",day+"|"+task.id)}
               data-v2-tip={displayTaskTitle(task)+" · "+person+" · "+task.progress+"% · "+task.plannedStart+" ~ "+task.plannedEnd} aria-label={displayTaskTitle(task)+" · "+person+" · "+task.progress+"% · "+task.plannedStart+" ~ "+task.plannedEnd}>
               <WbsTaskIcon task={task}/><span>{displayTaskName(task)}{linkedGateSuffix(task)}</span>
-              <small>{person}{week?" · "+task.progress+"%":""}</small>
+              <small>{person} · {task.progress}%</small>
             </button>
           })}
           {!week&&items.length>3&&<button className="wc-more" onClick={()=>setExpanded(expanded===day?"":day)}>{expanded===day?"접기":"+"+(items.length-3)+"건 더보기"}</button>}
         </section>
       })}
-    </div></div>
+    </div></div>}
+    {selected&&<section className="wc-agenda" aria-label="날짜별 업무">
+      <header><strong>{selected} · {byDay.get(selected)?.length??0}건</strong>
+        {canAdd&&<button aria-label={selected+" 새 업무"} onClick={()=>onAdd(selected)}><Plus size={18}/></button>}
+        <button aria-label="날짜별 업무 닫기" onClick={()=>selectDate("")}><X size={18}/></button>
+      </header>
+      {!byDay.has(selected)&&<p>표시할 업무가 없습니다.</p>}
+      {byDay.get(selected)?.map(task=><button key={task.id} className={toneOf(task)} onClick={()=>{selectDate("");onSelect(task.id)}}>
+        <strong><WbsTaskIcon task={task}/>{displayTaskTitle(task)}</strong>
+        <span>{task.assigneeName||"미배정"} · {task.progress}%</span>
+        <small>{task.plannedStart||"미정"} ~ {task.plannedEnd||"미정"}</small>
+      </button>)}
+    </section>}
+    </div>
   </div>
 }
 
