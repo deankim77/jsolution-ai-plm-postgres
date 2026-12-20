@@ -155,17 +155,21 @@ export function CalendarView({tasks,onSelect,onAdd,canAdd,projectId,onChanged,co
       <div className={"wc-months wc-period-"+period}>
         {Array.from({length:period},(_,offset)=>{
           const base=monthStart(offset), pad=(new Date(base).getUTCDay()+6)%7;
+          const count=(monthStart(offset+1)-base)/DAY;
           return <section className="wc-month" key={base}>
             <button className="wc-heading" data-v2-tip="월간 보기" onClick={()=>{setPeriod(1);jump(base)}}>{monthTitle(offset)}</button>
             <div className="wc-dates">
               {weekdays.map(label=><b key={label}>{label}</b>)}
-              {Array.from({length:(monthStart(offset+1)-base)/DAY},(_,i)=>{
+              {Array.from({length:count},(_,i)=>{
                 const day=formatDay(addDays(base,i)), items=byDay.get(day)??[];
                 const gate=items.find(t=>gateTaskKind(t)==="gate");
                 const preview=gate||items[0];
                 const second=period===3?items.find(t=>t!==preview):undefined;
                 const tones=Array.from(new Set(items.map(toneOf)));
-                return <button key={day} className="wc-date" style={i===0?{gridColumnStart:pad+1}:undefined}
+                const cell=pad+i;
+                const edges=(cell%7===6?" wc-sunday":"")+(i===0&&pad?" wc-first":"")+
+                  (i+7>=count&&cell<35?" wc-bottom":"");
+                return <button key={day} className={"wc-date"+edges} style={i===0?{gridColumnStart:pad+1}:undefined}
                   aria-pressed={selected===day} aria-current={day===today?"date":undefined}
                   aria-label={day+" 업무 "+items.length+"건"+(gate?" · Gate":"")}
                   data-v2-tip={preview?displayTaskTitle(preview)+(items.length>1?" 외 "+(items.length-1)+"건":""):undefined}
