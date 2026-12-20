@@ -1,5 +1,7 @@
 "use client";
 import {SplitPlan,Predecessor} from "./split-plan";
+import {CompletionConditions,conditionOptions} from "./completion-conditions";
+import {changeGate} from "../../lib/completion-criteria";
 import {arrange,blockEnd,moveBlock,type Task as FullTask,linkedGateSuffix} from "../../lib/wbs-builder";
 import {WbsTaskIcon,type GateIconTask} from "./wbs-task-icon";
 
@@ -13,20 +15,17 @@ type Deliverable={id?:string;name:string;type?:string;required?:boolean;status?:
 type Task=GateIconTask&{id:string;wbsCode:string;level:number;kind:"summary"|"task";name:string;taskType:"normal"|"gate";durationDays:number;plannedStart?:string;plannedEnd?:string;predecessorCode?:string;roleCode?:string;assigneeUserId?:string;completionActor?:string;completionCriteria?:string;deliverables:Deliverable[]};
 type Role={code:string;name:string};type Member={userId:string;name:string;projectRole:string};
 type Props={projectName:string;allRows:FullTask[];replaceRows:(rows:FullTask[],restore?:boolean)=>void;tasks:Task[];roles:Role[];members:Member[];patchTask:(id:string,patch:Partial<Task>)=>void;onAdd:(preset?:Partial<Task>)=>void;onAddRelated:(id:string,child:boolean)=>void;onMove:(id:string,direction:-1|1)=>void;onIndent:(id:string,delta:-1|1)=>void;onDuplicate:(ids:string[],includeChildren:boolean)=>void;onRemove:(id:string)=>void;onSave:()=>void;saving:boolean;notice:string};
-const FALLBACK_CONDITIONS=[{code:"PROGRESS",label:"진행률 100%"},{code:"REQUIRED_UPLOAD",label:"필수 산출물 등록"},{code:"CHILD_COMPLETE",label:"하위 Task 전체 완료"},{code:"REVIEW_COMPLETE",label:"산출물 검토 완료"},{code:"REQUIRED_APPROVAL",label:"산출물 승인 완료"},{code:"OWNER_CONFIRM",label:"담당자 완료 처리"}];
 const defaultCriteria=(item:Pick<Task,"kind"|"deliverables">)=>item.kind==="summary"?"CHILD_COMPLETE":item.deliverables.some(output=>output.required!==false)?"PROGRESS,REQUIRED_UPLOAD":"PROGRESS";
 
 export function AdvancedWbsEditor({projectName,allRows,replaceRows,tasks,roles,members,patchTask,onAdd,onAddRelated,onMove,onIndent,onDuplicate,onRemove,onSave,saving,notice}:Props){
-  const [categories,setCategories]=useState<Array<{code:string;label:string}>>([]);const [conditions,setConditions]=useState(FALLBACK_CONDITIONS);const [selectedIds,setSelectedIds]=useState<Set<string>>(new Set());const nameRefs=useRef<Array<HTMLInputElement|null>>([]);const durationRefs=useRef<Array<HTMLInputElement|null>>([]);const pendingDurationFocus=useRef(false);const pendingNameFocus=useRef(false);
+  const [categories,setCategories]=useState<Array<{code:string;label:string}>>([]);const [conditions,setConditions]=useState(()=>conditionOptions());const [selectedIds,setSelectedIds]=useState<Set<string>>(new Set());const nameRefs=useRef<Array<HTMLInputElement|null>>([]);const durationRefs=useRef<Array<HTMLInputElement|null>>([]);const pendingDurationFocus=useRef(false);const pendingNameFocus=useRef(false);
   const {collapsed,toggle,collapseAll,expandAll}=useSharedWbsCollapse(tasks);const displayRows=filterCollapsedWbs(tasks,collapsed);
   useEffect(()=>{fetch("/api/deliverable-standards",{cache:"no-store"}).then(r=>r.json()).then(data=>setCategories(data.standards??[])).catch(()=>setCategories([]))},[]);
-  useEffect(()=>{fetch("/api/system/master-data",{cache:"no-store"}).then(response=>response.json()).then(data=>{const codes=data.codes??[];const next=codes.filter((item:any)=>item.groupCode==="COMPLETION_CONDITION"&&Boolean(item.enabled)).map((item:any)=>({code:String(item.code),label:String(item.label)}));if(next.length)setConditions(next)}).catch(()=>setConditions(FALLBACK_CONDITIONS))},[]);
+  useEffect(()=>{fetch("/api/system/master-data",{cache:"no-store"}).then(response=>response.json()).then(data=>setConditions(conditionOptions(data.codes))).catch(()=>setConditions(conditionOptions()))},[]);
   useEffect(()=>{if(!pendingDurationFocus.current)return;const index=tasks.findLastIndex(item=>item.kind==="task");if(index<0)return;pendingDurationFocus.current=false;requestAnimationFrame(()=>durationRefs.current[index]?.focus())},[tasks.length]);
   useEffect(()=>{if(!pendingNameFocus.current)return;pendingNameFocus.current=false;requestAnimationFrame(()=>{const index=tasks.length-1;nameRefs.current[index]?.focus();nameRefs.current[index]?.select()})},[tasks.length]);
   const onNameKey=(event:KeyboardEvent<HTMLInputElement>,index:number)=>{if(event.nativeEvent.isComposing)return;const direction=event.key==="ArrowUp"?-1:event.key==="Enter"||event.key==="ArrowDown"?1:0;if(!direction)return;event.preventDefault();const target=index+direction;if(target>=0&&target<tasks.length){nameRefs.current[target]?.focus();nameRefs.current[target]?.select();return}if(event.key==="Enter"&&direction>0){pendingNameFocus.current=true;onAdd({level:tasks[index].level,kind:"task",taskType:"normal",durationDays:1,plannedStart:tasks[index].plannedStart,plannedEnd:tasks[index].plannedStart,completionCriteria:"PROGRESS"})}};
   const onDurationKey=(event:KeyboardEvent<HTMLInputElement>,index:number)=>{const direction=event.key==="ArrowUp"?-1:event.key==="Enter"||event.key==="ArrowDown"?1:0;if(!direction)return;event.preventDefault();for(let row=index+direction;row>=0&&row<tasks.length;row+=direction){if(tasks[row].kind==="task"){durationRefs.current[row]?.focus();durationRefs.current[row]?.select();return}}if(event.key==="Enter"&&direction>0){pendingDurationFocus.current=true;onAdd({level:tasks[index].level,kind:"task",taskType:"normal",durationDays:1,plannedStart:tasks[index].plannedStart,plannedEnd:tasks[index].plannedStart})}};
-  const selectedCriteria=(item:Task)=>{const allowed=new Set(conditions.map(option=>option.code)),parsed=(item.completionCriteria||"").split(",").map(value=>value.trim()).filter(value=>allowed.has(value));return parsed.length?parsed:defaultCriteria(item).split(",")};
-  const toggleCriteria=(item:Task,code:string)=>{const current=selectedCriteria(item),next=current.includes(code)?current.filter(value=>value!==code):[...current,code];patchTask(item.id,{completionCriteria:(next.length?next:defaultCriteria(item).split(",")).join(",")})};
   const toggleSelected=(id:string)=>setSelectedIds(current=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next});
   const allSelected=tasks.length>0&&tasks.every(item=>selectedIds.has(item.id));
   const chosen=allRows.filter(t=>selectedIds.has(t.id)&&tasks.some(r=>r.id===t.id)&&t.kind==="task");
@@ -67,7 +66,7 @@ export function AdvancedWbsEditor({projectName,allRows,replaceRows,tasks,roles,m
         <label>업무명<input value={item.name} onChange={e=>patchTask(item.id,{name:e.target.value})}/></label>
         {isSummary?<p>하위 전체 완료 · {item.plannedStart} ~ {item.plannedEnd}</p>:<>
         <div className="plan-pair">
-          <label>Task Type{item.kind==="summary"?<span>그룹</span>:<select value={item.taskType} onChange={event=>{const taskType=event.target.value as Task["taskType"];patchTask(item.id,{taskType,completionActor:taskType==="gate"&&!["PL","PM"].includes(item.completionActor||"")?"PL":item.completionActor||"assignee",completionCriteria:defaultCriteria(item)})}}><option value="normal">일반 Task</option><option value="gate">Gate</option></select>}</label>
+          <label>Task Type{item.kind==="summary"?<span>그룹</span>:<select value={item.taskType} onChange={event=>{const taskType=event.target.value as Task["taskType"];patchTask(item.id,changeGate({...item,completionCriteria:item.completionCriteria||defaultCriteria(item)},taskType==="gate"))}}><option value="normal">일반 Task</option><option value="gate">Gate</option></select>}</label>
           <label>소요일<input type="number" min="1" value={item.durationDays} disabled={item.kind==="summary"} onChange={event=>patchTask(item.id,{durationDays:Math.max(1,Number(event.target.value)||1)})}/></label>
         </div>
         <div className="plan-pair"><label>계획 시작<input type="date" value={item.plannedStart||""} disabled={item.kind==="summary"||Boolean(item.predecessorCode)} onChange={event=>patchTask(item.id,{plannedStart:event.target.value})}/></label><label>계획 종료<input type="date" value={item.plannedEnd||""} disabled={item.kind==="summary"} onChange={event=>patchTask(item.id,{plannedEnd:event.target.value})}/></label></div>
@@ -77,7 +76,7 @@ export function AdvancedWbsEditor({projectName,allRows,replaceRows,tasks,roles,m
           <label>담당자{item.kind==="summary"?"—":<select value={item.assigneeUserId||""} onChange={event=>patchTask(item.id,{assigneeUserId:event.target.value||undefined})}><option value="">담당자 미배정</option>{members.map(member=><option key={member.userId} value={member.userId}>{member.name} · {member.projectRole}</option>)}</select>}</label>
           <label>완료 승인{item.kind==="summary"?<span>—</span>:<select value={item.completionActor||"assignee"} onChange={event=>patchTask(item.id,{completionActor:event.target.value})}>{item.taskType!=="gate"&&<option value="assignee">담당자</option>}<option value="PL">PL</option><option value="PM">PM</option></select>}</label>
         </div>
-        <fieldset><legend>완료 조건</legend><div className="plan-criteria">{conditions.map(option=><label key={option.code}><input type="checkbox" checked={selectedCriteria(item).includes(option.code)} onChange={()=>toggleCriteria(item,option.code)}/>{option.label}</label>)}</div></fieldset>
+        <CompletionConditions task={item} options={conditions} fallback={defaultCriteria(item)} change={patch=>patchTask(item.id,patch)}/>
         <PlanOutputs task={item} patchTask={patchTask} categories={categories}/>
         </>}
       </>};
