@@ -1,4 +1,5 @@
 "use client";
+import {completionLabels} from "../../lib/completion-criteria";
 import {invalidateProjectDashboard} from "./project-dashboard-data-store";
 
 import {gateTaskKind} from "./wbs-task-icon";
@@ -69,8 +70,7 @@ const viewTabs:[WorkView,string,ComponentType<{size?:number}>][]=[
 ];
 const panelTabs:[PanelTab,string][]=[["detail","상세"],["actual","실적"],["deliverable","산출물"],["issue","이슈·협업"],["gate","Gate"],["history","이력"],["ai","AI 대화"]];
 const statusLabel=(status:string)=>status==="delayed"?"지연":status==="completed"?"완료":status==="review"?"완료 검토":status==="active"?"진행 중":status==="hold"?"보류":status==="stopped"?"중단":status==="preparing"?"준비 중":"예정";
-const completionLabels:Record<string,string>={PROGRESS:"진척 완료",REQUIRED_UPLOAD:"필수 등록",REQUIRED_APPROVAL:"필수 승인",CHILD_COMPLETE:"하위 완료",GATE_APPROVAL:"Gate 승인",OWNER_CONFIRM:"담당 확인"};
-const completionCriteriaLabel=(value?:string)=>{const labels=(value||"").split(",").map(code=>completionLabels[code.trim()]).filter(Boolean);return labels.length?labels.join(" · "):value||"등록된 완료 조건이 없습니다."};
+const completionCriteriaLabel=(value?:string)=>{const labels=(value||"").split(",").map(code=>completionLabels[code.trim()]||code.trim()).filter(Boolean);return labels.length?labels.join(" · "):value||"등록된 완료 조건이 없습니다."};
 const isoShort=(value?:string)=>value?value.slice(5).replace("-","."):"미정";
 const DAY=86_400_000;
 const parseDay=(value?:string)=>value?Date.parse(`${value}T00:00:00Z`):Number.NaN;

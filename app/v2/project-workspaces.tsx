@@ -1,5 +1,7 @@
 "use client";
 import {SplitPlan,Predecessor} from "./split-plan";
+import {CompletionConditions,conditionOptions} from "./completion-conditions";
+import {gateFields} from "../../lib/completion-criteria";
 import {WbsTaskIcon} from "./wbs-task-icon";
 import {filterCollapsedWbs,WbsCollapseChevron} from "./wbs-collapse-state";
 import {moveBlock} from "../../lib/wbs-builder";
@@ -158,7 +160,7 @@ export function ProjectEditWorkspace({project,onCancel,onSaved}:{project:V2Proje
 export function TemplateWorkspace({onBack,onOpenEditor,editorOnly=false,initialTemplateId,onCloseEditor}:{onBack:()=>void;onOpenEditor?:(templateId?:string,templateName?:string)=>void;editorOnly?:boolean;initialTemplateId?:string;onCloseEditor?:()=>void}){
   const key=()=>`template-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
   const emptyWbs=(level=1):TemplateWbsItem=>({id:"",clientKey:key(),level,kind:"task",taskType:"normal",name:"",durationDays:1,predecessor:"",role:"PROJECT_PM",deliverable:"",deliverableCategory:"GENERAL",deliverableRequired:true,deliverableDocumentKind:"document",deliverables:[],completionActor:"assignee",completionCriteria:""});
-  const withKeys=(rows:TemplateWbsItem[])=>rows.map((row):TemplateWbsItem & Required<Pick<TemplateWbsItem,"clientKey"|"level"|"kind"|"taskType"|"deliverables">>=>({...row,deliverables:row.deliverables?.length?row.deliverables:row.deliverable?[{name:row.deliverable,type:row.deliverableCategory||"",required:row.deliverableRequired!==false,documentKind:row.deliverableDocumentKind==="drawing"?"drawing":"document"}]:[],clientKey:row.clientKey||key(),level:Math.max(1,Math.min(5,row.level||1)),kind:row.kind||"task",taskType:row.taskType||"normal"}));
+  const withKeys=(rows:TemplateWbsItem[])=>rows.map((row):TemplateWbsItem & Required<Pick<TemplateWbsItem,"clientKey"|"level"|"kind"|"taskType"|"deliverables">>=>({...row,deliverables:row.deliverables?.length?row.deliverables:row.deliverable?[{name:row.deliverable,type:row.deliverableCategory||"",required:row.deliverableRequired!==false,documentKind:row.deliverableDocumentKind==="drawing"?"drawing":"document"}]:[],clientKey:row.clientKey||key(),level:Math.max(1,Math.min(5,row.level||1)),kind:row.kind||"task",...gateFields(row)}));
   const normalize=(source:TemplateWbsItem[])=>{
     const rows=withKeys(source),counters=[0,0,0,0,0],stack:TemplateWbsItem[]=[];
     const oldToNew=new Map<string,string>();
@@ -170,7 +172,7 @@ export function TemplateWorkspace({onBack,onOpenEditor,editorOnly=false,initialT
       const copy={...row,id,level,parentId:level>1?stack[level-2]?.id:undefined};
       stack[level-1]=copy;stack.length=level;return copy;
     });
-    next.forEach((row,index)=>{row.kind=Boolean(next[index+1]&&Number(next[index+1].level)>Number(row.level))?"summary":"task";if(row.kind==="summary"){if(row.taskType==="gate"){row.taskType="normal";row.completionActor="assignee"}row.durationDays=0;row.predecessor="";row.deliverable="";row.deliverables=[];row.completionCriteria="CHILD_COMPLETE"}else if(row.completionCriteria==="CHILD_COMPLETE")row.completionCriteria="";if(row.predecessor)row.predecessor=oldToNew.get(row.predecessor)||row.predecessor});
+    next.forEach((row,index)=>{const wasGroup=row.kind==="summary";row.kind=Boolean(next[index+1]&&Number(next[index+1].level)>Number(row.level))?"summary":"task";if(row.kind==="summary"){if(row.taskType==="gate"){row.taskType="normal";row.completionActor="assignee"}row.durationDays=0;row.predecessor="";row.deliverable="";row.deliverables=[];row.completionCriteria="CHILD_COMPLETE"}else if(wasGroup&&row.completionCriteria==="CHILD_COMPLETE")row.completionCriteria="";if(row.predecessor)row.predecessor=oldToNew.get(row.predecessor)||row.predecessor});
     return next;
   };
   const [templates,setTemplates]=useState<TemplateItem[]>([]);const [loading,setLoading]=useState(true);const [notice,setNotice]=useState("");
@@ -190,7 +192,8 @@ export function TemplateWorkspace({onBack,onOpenEditor,editorOnly=false,initialT
   const load=()=>{setLoading(true);setNotice("");fetch("/api/templates",{cache:"no-store"}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"템플릿을 불러오지 못했습니다.");return data}).then(data=>setTemplates(data.templates??[])).catch(reason=>setNotice(reason instanceof Error?reason.message:"템플릿을 불러오지 못했습니다.")).finally(()=>setLoading(false))};
   useEffect(()=>{const controller=new AbortController();fetch("/api/templates",{cache:"no-store",signal:controller.signal}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"템플릿을 불러오지 못했습니다.");return data}).then(data=>setTemplates(data.templates??[])).catch(error=>{if(!(error instanceof DOMException&&error.name==="AbortError"))setNotice(error instanceof Error?error.message:"템플릿을 불러오지 못했습니다.")}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});return()=>controller.abort()},[]);
   useEffect(()=>{fetch("/api/deliverable-standards",{cache:"no-store"}).then(response=>response.json()).then(data=>setDeliverableStandards((data.standards??[]).map((item:{code:string;label:string})=>({code:item.code,label:item.label})))).catch(()=>setDeliverableStandards([]))},[]);
-  useEffect(()=>{fetch("/api/system/master-data",{cache:"no-store"}).then(response=>response.json()).then(data=>setProjectRoleOptions((data.projectRoles??[]).filter((item:{enabled?:boolean|number;status?:string})=>item.enabled!==0&&item.enabled!==false&&item.status!=="inactive").map((item:{code:string;name:string})=>({code:String(item.code),name:String(item.name)})))).catch(()=>setProjectRoleOptions([]))},[]);
+  const [conditions,setConditions]=useState(()=>conditionOptions());
+  useEffect(()=>{fetch("/api/system/master-data",{cache:"no-store"}).then(response=>response.json()).then(data=>{setConditions(conditionOptions(data.codes));setProjectRoleOptions((data.projectRoles??[]).filter((item:{enabled?:boolean|number;status?:string})=>item.enabled!==0&&item.enabled!==false&&item.status!=="inactive").map((item:{code:string;name:string})=>({code:String(item.code),name:String(item.name)})))}).catch(()=>setProjectRoleOptions([]))},[]);
   const openEditor=(item?:TemplateItem)=>{
     if(onOpenEditor&&!editorOnly){onOpenEditor(item?.id,item?.name);return}
     setEditorError("");setSelectedKeys(new Set());
@@ -205,8 +208,10 @@ export function TemplateWorkspace({onBack,onOpenEditor,editorOnly=false,initialT
   const remove=async(item:TemplateItem)=>{if(!window.confirm(`'${item.name}' 템플릿을 삭제할까요?`))return;setNotice("");const response=await fetch(`/api/templates?id=${encodeURIComponent(item.id)}`,{method:"DELETE"});const result=await response.json() as {error?:string};if(!response.ok){setNotice(result.error||"템플릿을 삭제하지 못했습니다.");return}setNotice("템플릿을 삭제했습니다.");load()};
   const setRows=(updater:(rows:TemplateWbsItem[])=>TemplateWbsItem[])=>setForm(current=>({...current,wbs:normalize(updater(current.wbs))}));
   const patchWbs=(index:number,patch:Partial<TemplateWbsItem>)=>setRows(rows=>rows.map((row,rowIndex)=>{
-    if(rowIndex!==index)return row;const next={...row,...patch};
-    if(("deliverable" in patch||"deliverableRequired" in patch)&&["","PROGRESS","PROGRESS,REQUIRED_UPLOAD"].includes(row.completionCriteria||""))next.completionCriteria=next.deliverable&&next.deliverableRequired!==false?"PROGRESS,REQUIRED_UPLOAD":"PROGRESS";
+    if(rowIndex!==index)return row;
+    const next={...row,...patch};
+    if(patch.deliverables && !row.completionCriteria)
+      next.completionCriteria=patch.deliverables.some(output=>output.required!==false)?"PROGRESS,REQUIRED_UPLOAD":"PROGRESS";
     return next;
   }));
   const blockRange=(rows:TemplateWbsItem[],index:number)=>{let end=index+1;while(end<rows.length&&Number(rows[end].level)>Number(rows[index].level))end++;return {start:index,end}};
@@ -265,7 +270,6 @@ export function TemplateWorkspace({onBack,onOpenEditor,editorOnly=false,initialT
       onChange={apply} onSave={()=>setBuilding(false)} confirm={async(title,message)=>window.confirm(title+"\\n"+message)}/>
     </div>;
   }
-  const completionOptions=[["","선택 안 함"],["PROGRESS","진행률 100%"],["PROGRESS,REQUIRED_UPLOAD","진행률 100% + 필수 산출물 등록"],["REVIEW_COMPLETE","산출물 검토 완료"],["REQUIRED_APPROVAL","산출물 승인 완료"],["OWNER_CONFIRM","담당자 완료 처리"],["GATE_APPROVAL","Gate 승인"]];
   return <section className="wv2-project-workspace"><header className="wv2-page-title"><div className="wv2-module-head-main"><small>PROJECT TEMPLATE</small><div className="wv2-module-title-row"><h1>프로젝트 템플릿</h1><p>일반 프로젝트와 Gate 프로세스의 버전과 WBS를 관리합니다.</p></div></div><div><button onClick={onBack}>프로젝트 목록</button><button className="primary" onClick={()=>openEditor()}><Plus size={18}/> 새 템플릿</button></div></header>
     <div className="wv2-module-toolbar">
       <label><Search size={18}/><input aria-label="템플릿 검색" value={templateQuery} onChange={event=>setTemplateQuery(event.target.value)} placeholder="템플릿명·코드·설명 검색"/></label>
@@ -296,14 +300,14 @@ export function TemplateWorkspace({onBack,onOpenEditor,editorOnly=false,initialT
           <label>업무명<input value={row.name} onChange={e=>patchWbs(index,{name:e.target.value})}/></label>
           {item.kind==="task"&&<><label>소요일<input type="number" min="1" disabled={row.kind==="summary"} value={row.kind==="summary"?"":row.durationDays} onChange={event=>patchWbs(index,{durationDays:Number(event.target.value)})}/></label>
           <b>선행 Task</b><Predecessor options={form.wbs.slice(0,index).filter(r=>r.kind==="task").map(r=>({code:r.id,name:r.name}))} value={row.predecessor} change={predecessor=>patchWbs(index,{predecessor})}/>
-          <label>Role<select className="wv2-template-role-select" value={row.role||""} disabled={row.kind==="summary"} onChange={event=>patchWbs(index,{role:event.target.value})}><option value="">Role 미지정</option>{row.role&&!projectRoleOptions.some(option=>option.code===row.role)&&<option value={row.role}>{row.role}</option>}{projectRoleOptions.map(option=><option key={option.code} value={option.code}>{option.name}</option>)}</select></label>
+          <div className="plan-pair"><label>Role<select className="wv2-template-role-select" value={row.role||""} disabled={row.kind==="summary"} onChange={event=>patchWbs(index,{role:event.target.value})}><option value="">Role 미지정</option>{row.role&&!projectRoleOptions.some(option=>option.code===row.role)&&<option value={row.role}>{row.role}</option>}{projectRoleOptions.map(option=><option key={option.code} value={option.code}>{option.name}</option>)}</select></label>
+            <label>완료 승인<select value={row.completionActor||"assignee"} onChange={e=>patchWbs(index,{completionActor:e.target.value})}>
+              {row.taskType!=="gate"&&<option value="assignee">담당자</option>}<option value="PL">PL</option><option value="PM">PM</option>
+            </select></label>
+          </div>
+          <CompletionConditions task={row} options={conditions} change={patch=>patchWbs(index,patch)}/>
           <fieldset><legend>표준 산출물 · 필수 여부 · 등록 형식</legend><div className="plan-outputs"><TemplateOutputEditor disabled={row.kind==="summary"} outputs={row.deliverables||[]} standards={deliverableStandards} onChange={outputs=>patchWbs(index,{deliverables:outputs,deliverable:outputs[0]?.name||"",deliverableRequired:outputs[0]?.required,deliverableCategory:outputs[0]?.type,deliverableDocumentKind:outputs[0]?.documentKind})}/></div></fieldset></>}
-          <label>완료 조건{row.kind==="summary"?<span data-v2-tip="하위 Task가 모두 완료되면 자동 완료">하위 전체 완료</span>:<select className="wv2-template-completion-select" data-v2-tip={completionOptions.find(option=>option[0]===row.completionCriteria)?.[1]||"선택 안 함"} aria-label={completionOptions.find(option=>option[0]===row.completionCriteria)?.[1]||"선택 안 함"} value={row.completionCriteria||""} onChange={event=>{
-      const completionCriteria=event.target.value;
-      const gate=completionCriteria==="GATE_APPROVAL";
-      patchWbs(index,{completionCriteria,...(gate?{taskType:"gate" as const,completionActor:row.completionActor==="PL"?"PL":"PM"}:
-        row.completionCriteria==="GATE_APPROVAL"?{taskType:"normal" as const,completionActor:"assignee"}:{})});
-    }}>{completionOptions.map(([value,label])=><option value={value} key={value}>{label}</option>)}</select>}</label>
+          {item.kind==="summary"&&<span data-v2-tip="하위 Task가 모두 완료되면 자동 완료">완료 조건 · 하위 전체 완료</span>}
         </>};
       })}/>{editorError&&<p className="wv2-form-error">{editorError}</p>}</div><footer><span className="wv2-template-help">완료 조건은 선택사항 · 선행 Task는 같은 템플릿의 이전 실행 Task만 선택</span><button onClick={closeEditor} disabled={saving}>취소</button><button className="primary" onClick={save} disabled={saving}>{saving?"저장 중…":<><Check size={18}/> 저장</>}</button></footer></section></div>}
   </section>
