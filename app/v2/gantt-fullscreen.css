@@ -1,11 +1,26 @@
 .wv2-gantt-end-actions {display: inline-flex; gap: 6px; flex-wrap: wrap}
 .wv2-gantt-command nav button.wv2-gantt-fullscreen {
-  color: var(--v2-color-primary-dark);
+  color: white;
+  background: var(--v2-color-primary-dark);
+  border-color: var(--v2-color-primary-dark);
+  font-weight: 800;
+  justify-content: center;
   white-space: nowrap;
 }
 .wv2-gantt-command nav button.wv2-gantt-fullscreen[aria-pressed="true"] {
-  border-color: var(--teal);
-  background: var(--soft);
+  position: fixed;
+  top: 6px;
+  right: 18px;
+  z-index: 5;
+  width: var(--gantt-exit-width);
+  height: 36px;
+}
+.wv2-gantt-command nav button.wv2-gantt-fullscreen:hover {
+  background: var(--ink);
+}
+.wv2-gantt-command nav button.wv2-gantt-fullscreen:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* Preserve the mounted chart, toolbar portals, filters and scroll position. */
@@ -20,6 +35,7 @@
   grid-template-rows: minmax(0, 1fr);
 }
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) {
+  --gantt-exit-width: 138px;
   grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
 }
@@ -33,6 +49,7 @@
   display: none !important;
 }
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-project-head {
+  padding-right: calc(var(--gantt-exit-width) + 34px);
   min-height: 48px;
   flex-wrap: wrap;
 }
