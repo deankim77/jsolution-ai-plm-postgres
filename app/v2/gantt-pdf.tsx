@@ -110,19 +110,22 @@ function Report(p:Props & {close:()=>void}) {
     if(options.dependencies||critical)return {from,critical};
   });
   const samePage=(a:number,b:number)=>Math.floor(a/perPage)===Math.floor(b/perPage);
-  const inset=links.some((l,i)=>l&&samePage(l.from,i)&&Math.abs(l.from-i)>1)?10:0;
+  const inset=links.some(Boolean)?18:0;
   const timeline=right-split-16-inset;
   const x=(d:number)=>split+inset+8+timeline*(Math.max(first,Math.min(last+1,d))-first)/(last-first+1);
-  const starts=rows.map(t=>x(day(t.plannedStart)));
-  const ends=rows.map((t,i)=>t.taskType==="gate"?starts[i]:x(day(t.plannedEnd??t.plannedStart)+1));
+  const boxes=rows.map((t,i)=>{
+    if(!intersects(t))return null;
+    const gate=t.taskType==="gate",start=x(day(t.plannedStart));
+    const end=x(day(t.plannedEnd??t.plannedStart)+1);
+    const rowTop=top+i*32,y=rowTop+16,h=gate?7:6;
+    const base=baseline.get(t.id);
+    const extra=options.baseline&&base&&intersects(base)
+      ?[{left:x(day(base.plannedStart)),right:x(day(base.plannedEnd??base.plannedStart)+1)}]:[];
+    return {left:gate?start-7:start,right:gate?start+7:Math.max(start+3,end),
+      top:y-h,bottom:y+h,rowTop,rowBottom:rowTop+32,extra};
+  });
   const routes=dependencyRoutes(links.flatMap((l,to)=>l&&samePage(l.from,to)?
-    [{from:l.from,to,x1:ends[l.from],x2:starts[to]}]:[]),rows.map((t,i)=>{
-      const bars=intersects(t)?(t.taskType==="gate"?[{left:starts[i]-7,right:starts[i]+7}]:
-        [{left:starts[i],right:Math.max(starts[i]+3,ends[i])}]):[];
-      const base=baseline.get(t.id);
-      if(options.baseline&&base&&intersects(base))bars.push({left:x(day(base.plannedStart)),right:x(day(base.plannedEnd??base.plannedStart)+1)});
-      return bars;
-    }),32,top,split+4,right-2);
+    [{from:l.from,to}]:[]),boxes,split+3,right-2);
   const ticks=valid?labels(first,last,timeline):[];
   const today=localCalendarDate();
   const legend:[string,string][]=[["계획","#bbddd9"],["정상 실적",teal],["지연 실적",orange],["Gate","#e7a420"]];
@@ -205,7 +208,8 @@ function Report(p:Props & {close:()=>void}) {
             const nameEnd=split-(options.owner?90:0)-(options.progress?52:0);
             const lines=wrap((intervals?"[CP "+intervals.length+"] ":"")+t.wbsCode+"  "+p.titleFor(t),nameEnd-labelX-12);
             const pct=Math.max(0,Math.min(100,t.progress||0));
-            const bar=Math.max(3,x(to+1)-x(from));
+            const box=boxes[offset+i];
+            const bar=box?box.right-box.left:0;
             return <g key={t.id}>
               {group&&<rect x={left} y={y-16} width={right-left} height="32" fill="#e0efee" opacity=".55"/>}
               <path d={`M${left} ${y+16}H${right}`} stroke={line}/>
@@ -229,13 +233,11 @@ function Report(p:Props & {close:()=>void}) {
             const link=links[offset+i];
             if(!link)return null;
             const {from:n,critical}=link;
-            const a=ends[n], b=starts[offset+i], y=top+i*32+16;
+            const b=boxes[offset+i]!.left, y=top+i*32+16;
             const route=routes.get(offset+i);
             if(n<offset||n>=offset+slice.length)return <text key={i} x={b>right-65?b-9:b+9} y={y-7} textAnchor={b>right-65?"end":"start"} fill={critical?pink:"#536e7b"} fontSize="10">↳ p.{Math.floor(n/perPage)+1}</text>;
-            const py=top+(n-offset)*32+16;
-            const direction=y>py?1:-1;
-            return <GanttConnector key={i} x1={a} y1={py+direction*6} x2={b} y2={y-direction*7}
-              route={route&&{x:route.x,exit:route.exit-offset*32,entry:route.entry-offset*32}} critical={critical} normalColor="#768996"/>;
+            return <GanttConnector key={i} route={route} offset={offset*32}
+              critical={critical} normalColor="#768996"/>;
           })}
           {day(today)>=first&&day(today)<=last&&<path d={`M${x(day(today))} ${top}V${floor}`} stroke="#d05252" strokeDasharray="4 3"/>}
           <path d={`M${left} ${bottom}H${right}`} stroke={line}/>
