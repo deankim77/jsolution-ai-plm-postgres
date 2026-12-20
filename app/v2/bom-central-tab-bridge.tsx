@@ -103,25 +103,6 @@ export default function BomCentralTabBridge(){
   },[parts,tabHost]);
 
   useEffect(()=>{
-    const decorateProjectBom=()=>{
-      const table=document.querySelector<HTMLElement>(".project-plm-table.bom");
-      if(!table)return;
-      const head=table.querySelector<HTMLElement>(":scope > .head");
-      if(head&&!head.querySelector(".bom-central-project-head")){
-        const cell=document.createElement("span");cell.className="bom-central-project-head";cell.textContent="액션";head.appendChild(cell);
-      }
-      table.querySelectorAll<HTMLElement>(":scope > button").forEach(row=>{
-        if(row.querySelector(".bom-central-project-open"))return;
-        const cell=document.createElement("span");cell.className="bom-central-project-open";cell.textContent="BOM 열기";row.appendChild(cell);
-      });
-    };
-    decorateProjectBom();
-    const observer=new MutationObserver(decorateProjectBom);
-    observer.observe(document.body,{childList:true,subtree:true});
-    return()=>observer.disconnect();
-  },[]);
-
-  useEffect(()=>{
     const handler=(event:MouseEvent)=>{
       const target=event.target as HTMLElement|null;
       if(!target||!enabled.current)return;
@@ -129,12 +110,6 @@ export default function BomCentralTabBridge(){
       if(libraryButton&&!target.closest(".bom-central-content-host")){
         const row=libraryButton.closest(".pbw-part-table > article");
         const partNumber=row?.querySelector<HTMLElement>(":scope > b")?.textContent?.trim();
-        if(partNumber){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void openPart(partNumber)}
-        return;
-      }
-      const projectRow=target.closest(".project-plm-table.bom > button");
-      if(projectRow){
-        const partNumber=projectRow.querySelector<HTMLElement>(":scope > span:nth-child(3)")?.textContent?.trim();
         if(partNumber){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();void openPart(partNumber)}
         return;
       }

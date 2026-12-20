@@ -1,0 +1,59 @@
+.wv2-canvas.project-plm-active > .project-plm-canvas-host:has(> .project-bom-view),
+.project-plm-view.project-bom-view {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+.project-plm-view.project-bom-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+}
+.project-bom-view .v2-list-table-region { min-height: 0; overflow: auto; }
+.project-bom-view thead { position: sticky; top: 0; z-index: 2; }
+.project-bom-view td { padding-block: 4px; }
+.project-bom-toolbar, .project-bom-toolbar > div, .project-bom-toolbar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.project-bom-toolbar {
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: var(--v2-font-size-caption);
+  color: var(--v2-color-muted);
+}
+.project-bom-toolbar > b { color: var(--v2-color-ink); font-size: var(--v2-font-size-card-title); }
+.project-bom-toolbar strong { color: var(--v2-color-primary-dark); font-size: var(--v2-font-size-body); }
+.project-bom-toolbar > div { margin-left: auto; }
+.project-bom-toolbar button, .project-bom-view .project-bom-open {
+  height: var(--v2-action-height);
+  padding: 0 10px;
+  border: 1px solid var(--v2-border-color);
+  border-radius: var(--v2-radius-sm);
+  background: var(--v2-surface-content);
+  color: var(--v2-color-ink);
+  font-size: var(--v2-font-size-control);
+  font-weight: var(--v2-font-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.project-bom-view .project-bom-open, .project-bom-view button:hover { color: var(--v2-color-primary-dark); }
+.project-bom-view .project-bom-root { background: var(--v2-surface-subtle); font-weight: var(--v2-font-weight-bold); }
+.project-bom-number { display: block; text-align: right; font-variant-numeric: tabular-nums; }
+.project-bom-indent > button, .project-bom-leaf {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--v2-action-height);
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.project-bom-indent > button { font-weight: var(--v2-font-weight-medium); }
+.project-bom-leaf { padding-left: 18px; box-sizing: border-box; }
+.project-bom-indent svg { flex: none; }
+.project-bom-icon { display: grid; place-items: center; flex: 0 0 24px; margin-right: 4px; }
