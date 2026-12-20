@@ -25,9 +25,12 @@
 }
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-view-tabs,
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-project-head button,
-.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-project-meta > :not(span),
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-toolbar > :is(.wv2-add, .wv2-toolbar-menu) {
   display: none;
+}
+/* Override the shared project state buttons' inline-flex display in fullscreen. */
+.wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) .wv2-project-meta > button:not(.wv2-project-members) {
+  display: none !important;
 }
 .wv2-content:has(.wv2-gantt-fullscreen[aria-pressed="true"]) > .wv2-project-head {
   min-height: 48px;
