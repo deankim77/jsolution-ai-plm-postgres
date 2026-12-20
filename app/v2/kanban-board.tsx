@@ -33,7 +33,7 @@ export function boardTasks(tasks:Task[],filters:BoardFilters,userId?:string){
     &&(!from&&!to||Boolean(t.plannedEnd&&(!from||t.plannedEnd>=from)&&(!to||t.plannedEnd<=to))));
 }
 
-export function BoardFiltersBar({tasks,value,onChange}:{tasks:Task[];value:BoardFilters;onChange:(next:BoardFilters)=>void}){
+export function BoardFiltersBar({tasks,value,onChange,showPeriod=true}:{showPeriod?:boolean;tasks:Task[];value:BoardFilters;onChange:(next:BoardFilters)=>void}){
   const [open,setOpen]=useState(false);
   const options=new Map<string,string>([["","미배정"]]);
   for(const task of tasks)if(task.kind==="task"&&task.assigneeUserId) options.set(task.assigneeUserId,task.assigneeName||task.assigneeUserId);
@@ -48,9 +48,9 @@ export function BoardFiltersBar({tasks,value,onChange}:{tasks:Task[];value:Board
       </div>}
     </div>
     <button aria-pressed={mine} className={mine?"active":""} onClick={()=>change({mine:!mine,owners:[]})}>내 업무만</button>
-    <select aria-label="마감 기간" value={period} onChange={e=>change({period:e.target.value})}>
+    {showPeriod&&<select aria-label="마감 기간" value={period} onChange={e=>change({period:e.target.value})}>
       <option value="">전체 기간</option><option value="today">오늘 마감</option><option value="week">이번 주 마감</option><option value="month">이번 달 마감</option><option value="custom">기간 지정</option>
-    </select>
+    </select>}
     {period==="custom"&&<><input aria-label="마감 시작일" type="date" value={value.from} max={value.to} onChange={e=>change({from:e.target.value})}/>~<input aria-label="마감 종료일" type="date" min={value.from} value={value.to} onChange={e=>change({to:e.target.value})}/></>}
     <button aria-pressed={late} className={late?"active":""} onClick={()=>change({late:!late})}>지연 업무만</button>
   </>;

@@ -1,0 +1,30 @@
+.work-calendar {height:100%; min-height:0; display:flex; flex-direction:column; background:white; color:var(--ink); font-size:var(--v2-font-size-body)}
+.work-calendar > header, .work-calendar aside, .work-calendar button, .wc-grid section > div {display:flex; align-items:center; gap:5px}
+.work-calendar > header {padding:8px 14px; flex-wrap:wrap; border-bottom:1px solid var(--line)}
+.work-calendar > header b {margin:0 12px 0 5px}
+.work-calendar button {border:0; background:transparent; color:inherit; font:inherit; padding:0; cursor:pointer}
+.work-calendar > header :is(button,select) {height:30px; border:1px solid var(--line); border-radius:5px; padding:0 9px; font:inherit; background:white; color:var(--ink)}
+.work-calendar > header button[aria-pressed=true],.work-calendar > header button:hover {color:var(--teal-dark); background:var(--soft); border-color:var(--teal)}
+.work-calendar aside {margin-left:auto; gap:12px; font-size:var(--v2-font-size-caption); color:var(--muted)}
+.work-calendar aside span:before {content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; background:var(--tone)}
+.work-calendar .planned {--tone:#316cb0; --wash:#edf5ff}
+.work-calendar .active {--tone:var(--teal-dark); --wash:#e2f5f1}
+.work-calendar .due {--tone:#985100; --wash:#fff3d8}
+.work-calendar .late {--tone:#bb3221; --wash:#ffebe8}
+.work-calendar .done {--tone:#586776; --wash:#eff2f4}
+.wc-scroll {flex:1; overflow:auto; min-height:0}
+.wc-grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); min-width:980px; min-height:100%; gap:1px; background:var(--line)}
+.wc-grid > b {position:sticky; top:0; z-index:1; display:grid; place-items:center; background:#f5f8fa}
+.wc-grid section {background:white; padding:3px 5px; min-width:0}
+.wc-grid section.outside {background:#fafbfc}
+.wc-grid section.today {box-shadow:inset 0 0 0 2px var(--teal)}
+.wc-grid section > div {justify-content:space-between; height:24px; color:var(--muted)}
+.wc-grid time {margin-left:auto; padding:1px 5px; border-radius:5px}
+.wc-grid .today time {background:var(--teal-dark); color:white; font-weight:bold}
+.wc-grid .wc-item {width:100%; background:var(--wash); color:var(--tone); border-left:3px solid var(--tone); border-radius:4px; margin:2px 0; padding:3px 5px; font-size:var(--v2-font-size-caption); min-height:23px; line-height:17px}
+.wc-grid .wc-item:hover {outline:1px solid var(--tone)}
+.wc-item[draggable=true] {cursor:grab}
+.wc-item > span,.wc-item > small {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.wc-item > small {margin-left:auto; font-size:inherit; max-width:45%; flex-shrink:0}
+.wc-item > svg {flex-shrink:0}
+.wc-grid .wc-more {color:var(--teal-dark); font-size:var(--v2-font-size-caption); font-weight:bold; padding:2px 4px}
