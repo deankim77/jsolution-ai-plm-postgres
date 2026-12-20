@@ -1,4 +1,4 @@
-export type Deliverable={id?:string;name:string;type?:string;required?:boolean;status?:string;documentKind?:"document"|"drawing"};
+export type Deliverable={masterCode?:string;id?:string;name:string;type?:string;required?:boolean;status?:string;documentKind?:"document"|"drawing"};
 export type Task={id:string;wbsCode:string;parentId?:string|null;parentCode?:string|null;level:number;sortOrder:number;kind:"summary"|"task";name:string;taskType:"normal"|"gate";durationDays:number;plannedStart?:string;plannedEnd?:string;predecessorCode?:string;roleCode?:string;assigneeUserId?:string;assigneeName?:string;completionActor?:string;completionCriteria?:string;progress:number;status:string;deliverables:Deliverable[];issueCount?:number;draft?:boolean;refs?:SourceRef[]};
 
 export type SourceRef={source:string;item:string;stage:string;title:string;mode:"insert"|"link";gateReview?:boolean};
@@ -63,7 +63,7 @@ export function sourceTree(source:Source){
     return row;
   });
 }
-export function applySource(rows:Task[],source:Source,checked:Set<string>,target:string,where:Placement|"link",start:string,roles:string[]){
+export function applySource(rows:Task[],source:Source,checked:Set<string>,target:string,where:Placement|"link",start:string,roles:string[],forTemplate=false){
   const tree=sourceTree(source);
   const selected=tree.filter(t=>checked.has(t.id));
   if(!selected.length)throw Error("가져올 업무를 선택해 주세요.");
@@ -99,10 +99,10 @@ export function applySource(rows:Task[],source:Source,checked:Set<string>,target
     return {id,wbsCode:"@new:"+id,name:t.name,level,sortOrder:0,draft:true,kind:t.summary?"summary":"task",
       taskType:gate?"gate":"normal",durationDays:t.summary?0:Math.max(1,t.durationDays||1),plannedStart:t.summary?undefined:start,
       predecessorCode:prev&&ids.has(prev)?"@new:"+ids.get(prev):prev&&source.gate?assigned.get(prev)?.wbsCode:undefined,
-      roleCode:roles.includes(role)?role:undefined,completionActor:gate?(t.completionActor==="PL"?"PL":"PM"):t.completionActor||"assignee",
-      completionCriteria:t.completionCriteria||"PROGRESS",progress:0,status:"planned",
-      deliverables:t.summary?[]:outputs.map(({name,type,documentKind,required})=>({name,type,documentKind,required:required!==false})),
-      refs:source.gate&&!t.summary?[ref(t,"insert")]:[]};
+      roleCode:forTemplate?role:roles.includes(role)?role:undefined,completionActor:gate?(t.completionActor==="PL"?"PL":"PM"):t.completionActor||"assignee",
+      completionCriteria:forTemplate?(t.completionCriteria??""):t.completionCriteria||"PROGRESS",progress:0,status:"planned",
+      deliverables:t.summary?[]:outputs.map(d=>({name:d.name,type:d.type,documentKind:d.documentKind,required:d.required!==false&&Number(d.required)!==0,...(forTemplate&&"masterCode" in d?{masterCode:d.masterCode}:{})})),
+      refs:source.gate&&!t.summary?[ref(t,"insert")]:forTemplate&&!t.summary?t.refs??[]:[]};
   });
   return place(rows,items,target,where);
 }
