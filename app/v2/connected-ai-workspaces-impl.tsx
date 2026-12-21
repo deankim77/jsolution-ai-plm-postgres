@@ -58,7 +58,9 @@ export function ConnectedAiPanel({task,project,draftRequest}:{task?:Task;project
   </div>;
 }
 
-export function ContinuingAiHomeWorkspace(){
+export function ContinuingAiHomeWorkspace({active=true}:{active?:boolean}={}){
+  const listRequest=useRef(0);
+  const detailRequest=useRef(0);
   const [conversations,setConversations]=useState<Conversation[]>([]);
   const [selectedId,setSelectedId]=useState("");
   const [messages,setMessages]=useState<ChatMessage[]>([]);
@@ -86,29 +88,50 @@ export function ContinuingAiHomeWorkspace(){
     await fetch("/api/state",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({key:"v2-ai-groups",value:{groups:normalized}})});
   };
   const loadList=async(preferred?:string)=>{
+    const request=++listRequest.current;
     const response=await fetch("/api/ai/conversations",{cache:"no-store"});
     const data=await readAiResponse(response);
     if(!response.ok)throw new Error(data.error||"AI 대화를 불러오지 못했습니다.");
+    if(request!==listRequest.current)return;
     const next=(data.conversations??[]) as Conversation[];
     setConversations(next);
     setGroups(current=>Array.from(new Set([...current,...next.map(item=>item.groupName||"").filter(Boolean)])).sort());
-    setSelectedId(current=>preferred||current||next[0]?.id||"");
+    setSelectedId(current=>next.some(item=>item.id===(preferred||current))?(preferred||current):next[0]?.id||"");
   };
   useEffect(()=>{
+    if(!active)return;
     Promise.all([
       loadList(),
       fetch("/api/state?key=v2-ai-groups",{cache:"no-store"}).then(response=>response.ok?response.json():{}).then(({value}:{value?:{groups?:string[]}})=>setGroups(Array.from(new Set(value?.groups??[])).sort())),
     ]).catch(reason=>setNotice(reason instanceof Error?reason.message:"AI 대화를 불러오지 못했습니다.")).finally(()=>setLoading(false));
-  },[]);
+  },[active]);
   const loadDetail=async(id:string)=>{
+    const request=++detailRequest.current;
     const response=await fetch(`/api/ai/conversations?id=${encodeURIComponent(id)}`,{cache:"no-store"});
     const data=await readAiResponse(response);
     if(!response.ok)throw new Error(data.error||"대화 내용을 불러오지 못했습니다.");
-    setMessages(withArtifactTypes(data.messages??[]));
+    if(request===detailRequest.current)setMessages(withArtifactTypes(data.messages??[]));
   };
-  useEffect(()=>{if(!selectedId){setMessages([]);return}stickToBottom.current=true;loadDetail(selectedId).catch(reason=>setNotice(reason instanceof Error?reason.message:"대화 내용을 불러오지 못했습니다."))},[selectedId]);
-  useEffect(()=>{const container=messagesRef.current;if(!container||!stickToBottom.current)return;requestAnimationFrame(()=>container.scrollTo({top:container.scrollHeight,behavior:selectedId?"smooth":"auto"}))},[messages,sending,selectedId]);
-  useEffect(()=>{const element=replyRef.current;if(!element)return;element.style.height="auto";element.style.height=`${Math.min(Math.max(element.scrollHeight,36),120)}px`},[reply]);
+  const selectedVersion=conversations.find(item=>item.id===selectedId)?.updatedAt;
+  const previousId=useRef("");
+  useEffect(()=>{
+    if(previousId.current!==selectedId){
+      previousId.current=selectedId;
+      stickToBottom.current=true;
+      setMessages([]);
+      setReply("");
+    }
+    if(!selectedId)return;
+    void loadDetail(selectedId).catch(reason=>setNotice(reason instanceof Error?reason.message:"대화 내용을 불러오지 못했습니다."));
+    return ()=>{detailRequest.current++};
+  },[selectedId,selectedVersion]);
+  useEffect(()=>{
+    const container=messagesRef.current;
+    if(!active||!container||!stickToBottom.current)return;
+    const frame=requestAnimationFrame(()=>{if(stickToBottom.current)container.scrollTop=container.scrollHeight});
+    return ()=>cancelAnimationFrame(frame);
+  },[messages,sending,selectedId,active]);
+  useEffect(()=>{const element=replyRef.current;if(!element)return;element.style.height="auto";element.style.height=`${Math.min(Math.max(element.scrollHeight,36),120)}px`},[reply,active]);
 
   const patchConversation=async(patch:{title?:string;groupName?:string},id=selectedId)=>{
     if(!id)return;
@@ -191,7 +214,7 @@ export function ContinuingAiHomeWorkspace(){
   const selected=conversations.find(item=>item.id===selectedId);
   const selectedContextSummary=selected?Array.from(new Set([selected.contextTitle.split(" · 선택")[0],...selected.contextItems.map(item=>`${item.kind||"문맥"}: ${item.title||item.fileName||"제목 없음"}`)].filter(Boolean))).join(" · "):"";
 
-  return <section className="wv2-module wv2-ai-home wv2-ai-library">
+  return <section hidden={!active} style={active?undefined:{display:"none"}} className="wv2-module wv2-ai-home wv2-ai-library">
     <header className="wv2-module-head"><div className="wv2-module-head-main"><small>MY AI HOME · AI LIBRARY</small><div className="wv2-module-title-row"><h1>나의 AI 업무 공간</h1><p>우측 패널과 모든 업무 공간에서 시작한 AI 대화를 같은 문맥으로 계속 이어갑니다.</p></div></div><div className="wv2-module-count"><b>{conversations.length}</b><span>저장 대화</span></div></header>
     <div className="wv2-ai-home-grid">
       <aside>
