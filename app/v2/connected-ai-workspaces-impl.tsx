@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 /* eslint-disable react-hooks/exhaustive-deps */
 import {ChevronRight,Download,Eye,FileText,FolderOpen,Link2,MessageSquareText,Plus,Search,Send,Sparkles,Trash2} from "lucide-react";
+import {isAiFailureNotice,readAiResponse} from "./ai-response";
 import {artifactLabel,detectAiArtifactType,downloadAiArtifact,type AiArtifactType} from "../ai-artifact-download";
 import {saveAiArtifactResult} from "../ai-artifact-library";
 
@@ -18,7 +19,7 @@ const contextKind=(kind:SearchResult["kind"])=>kind==="project"?"프로젝트":k
 const contextKey=(item:ContextItem)=>`${item.kind||"context"}:${item.id||item.title||""}`;
 const statusLabel=(status:string)=>status==="completed"?"완료":status==="review"?"완료 검토":status==="active"?"진행 중":status==="hold"?"보류":"예정";
 const safeFileBase=(value:string)=>`${(value||"AI-PMS").trim()}-AI결과`;
-const withArtifactTypes=(items:ChatMessage[])=>items.map((item,index)=>item.role==="assistant"?{...item,artifactType:item.artifactType||detectAiArtifactType(items[index-1]?.content||"")||undefined}:item);
+const withArtifactTypes=(items:ChatMessage[])=>items.map((item,index)=>item.role==="assistant"?{...item,artifactType:isAiFailureNotice(item.content)?undefined:item.artifactType||detectAiArtifactType(items[index-1]?.content||"")||undefined}:item);
 function ArtifactResultCard({type,content,title}:{type:AiArtifactType;content:string;title:string}){
   const fileBase=safeFileBase(title);
   const preview=()=>window.dispatchEvent(new CustomEvent("jsolution-ai-artifact-preview",{detail:{type,content,fileBase,title:title||"AI 생성 결과물"}}));
@@ -36,15 +37,15 @@ export function ConnectedAiPanel({task,project,draftRequest}:{task?:Task;project
   useEffect(()=>{messageEndRef.current?.scrollIntoView({block:"end"})},[messages,sending]);
 
   useEffect(()=>{if(!conversationId){setContextItems(initial);setMessages([])}},[initial,conversationId]);
-  const loadConversations=()=>fetch("/api/ai/conversations",{cache:"no-store"}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"AI 대화를 불러오지 못했습니다.");setConversations(data.conversations??[]);setNotice("")}).catch(reason=>setNotice(reason instanceof Error?reason.message:"AI 대화를 불러오지 못했습니다."));
+  const loadConversations=()=>fetch("/api/ai/conversations",{cache:"no-store"}).then(async response=>{const data=await readAiResponse(response);if(!response.ok)throw new Error(data.error||"AI 대화를 불러오지 못했습니다.");setConversations(data.conversations??[]);setNotice("")}).catch(reason=>setNotice(reason instanceof Error?reason.message:"AI 대화를 불러오지 못했습니다."));
   useEffect(()=>{void loadConversations()},[]);
   useEffect(()=>{if(!pickerOpen||!query.trim()){setResults([]);return}const controller=new AbortController();const timer=window.setTimeout(()=>fetch(`/api/search?q=${encodeURIComponent(query.trim())}&scope=all`,{cache:"no-store",signal:controller.signal}).then(response=>response.json()).then(data=>setResults(data.results??[])).catch(()=>setResults([])),220);return()=>{window.clearTimeout(timer);controller.abort()}},[pickerOpen,query]);
 
   const addContext=(result:SearchResult)=>{const item={id:result.id,kind:contextKind(result.kind),title:result.title,meta:`${result.eyebrow} · ${result.meta}`};setContextItems(current=>current.some(existing=>contextKey(existing)===contextKey(item))?current:[...current,item]);setQuery("");setResults([])};
   const removeContext=(item:ContextItem)=>setContextItems(current=>current.filter(candidate=>contextKey(candidate)!==contextKey(item)));
-  const resume=async(id:string)=>{setNotice("");try{const response=await fetch(`/api/ai/conversations?id=${encodeURIComponent(id)}`,{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"대화를 불러오지 못했습니다.");setConversationId(id);setMessages(withArtifactTypes(data.messages??[]));setContextItems(data.conversation?.contextItems??[]);setPickerOpen(false)}catch(reason){setNotice(reason instanceof Error?reason.message:"대화를 불러오지 못했습니다.")}};
+  const resume=async(id:string)=>{setNotice("");try{const response=await fetch(`/api/ai/conversations?id=${encodeURIComponent(id)}`,{cache:"no-store"});const data=await readAiResponse(response);if(!response.ok)throw new Error(data.error||"대화를 불러오지 못했습니다.");setConversationId(id);setMessages(withArtifactTypes(data.messages??[]));setContextItems(data.conversation?.contextItems??[]);setPickerOpen(false)}catch(reason){setNotice(reason instanceof Error?reason.message:"대화를 불러오지 못했습니다.")}};
   const newConversation=()=>{setConversationId("");setMessages([]);setContextItems(initial);setNotice("")};
-  const send=async(text=message,options?:{items?:ContextItem[];reset?:boolean;source?:string})=>{const activeItems=options?.items??contextItems;if((!project&&!activeItems.length)||!activeItems.length||!text.trim()||sending)return;const content=text.trim(),activeConversation=options?.reset?"":conversationId;if(options?.reset){setConversationId("");setMessages([]);setContextItems(activeItems)}setSending(true);setNotice("");setMessages(current=>[...current,{role:"user",content}]);setMessage("");try{const contextTitle=`${project?.name||"통합 업무"} · 선택 문맥 ${activeItems.length}건`;const response=await fetch("/api/ai/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({conversationId:activeConversation||undefined,message:content,source:options?.source||"V2 우측 AI",contextType:activeItems.length>1?"multi-context":activeItems[0]?.kind||"workspace",contextTitle,contextItems:activeItems,projectName:project?.name||""})});const result=await response.json();if(!response.ok&&!result.answer)throw new Error(result.error||"AI 응답을 받지 못했습니다.");setConversationId(result.conversationId||activeConversation);const answer=result.answer||"질문을 저장했습니다.";const artifactType=response.ok?detectAiArtifactType(content)||undefined:undefined;setMessages(current=>[...current,{role:"assistant",content:answer,artifactType}]);if(artifactType&&result.answer)saveAiArtifactResult({type:artifactType,content:result.answer,fileBase:safeFileBase(project?.name||activeItems[0]?.title||"AI-PMS"),title:project?.name||activeItems[0]?.title||"AI 생성 결과물",project:project?.name||"개인 업무",source:`${options?.source||"V2 우측 AI"} · ${artifactLabel(artifactType)} 생성`,conversationId:result.conversationId||activeConversation,conversationTitle:content});setNotice(result.warning||result.error||"");void loadConversations()}catch(reason){setNotice(reason instanceof Error?reason.message:"AI 응답을 받지 못했습니다.")}finally{setSending(false)}};
+  const send=async(text=message,options?:{items?:ContextItem[];reset?:boolean;source?:string})=>{const activeItems=options?.items??contextItems;if((!project&&!activeItems.length)||!activeItems.length||!text.trim()||sending)return;const content=text.trim(),activeConversation=options?.reset?"":conversationId;if(options?.reset){setConversationId("");setMessages([]);setContextItems(activeItems)}setSending(true);setNotice("");setMessages(current=>[...current,{role:"user",content}]);setMessage("");try{const contextTitle=`${project?.name||"통합 업무"} · 선택 문맥 ${activeItems.length}건`;const response=await fetch("/api/ai/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({conversationId:activeConversation||undefined,message:content,source:options?.source||"V2 우측 AI",contextType:activeItems.length>1?"multi-context":activeItems[0]?.kind||"workspace",contextTitle,contextItems:activeItems,projectName:project?.name||""})});const result=await readAiResponse(response);if(result.saved&&result.conversationId&& !response.ok){setConversationId(result.conversationId);void loadConversations()}if(!response.ok||result.error||!result.answer)throw new Error(result.error||"AI 응답을 받지 못했습니다.");setConversationId(result.conversationId||activeConversation);const answer=result.answer||"질문을 저장했습니다.";const artifactType=response.ok?detectAiArtifactType(content)||undefined:undefined;setMessages(current=>[...current,{role:"assistant",content:answer,artifactType}]);if(artifactType&&result.answer)saveAiArtifactResult({type:artifactType,content:result.answer,fileBase:safeFileBase(project?.name||activeItems[0]?.title||"AI-PMS"),title:project?.name||activeItems[0]?.title||"AI 생성 결과물",project:project?.name||"개인 업무",source:`${options?.source||"V2 우측 AI"} · ${artifactLabel(artifactType)} 생성`,conversationId:result.conversationId||activeConversation,conversationTitle:content});setNotice(result.warning||result.error||"");void loadConversations()}catch(reason){setMessage(previous=>previous||content);setMessages(rows=>rows.at(-1)?.role==="user"&&rows.at(-1)?.content===content?rows.slice(0,-1):rows);setNotice(reason instanceof Error?reason.message:"AI 응답을 받지 못했습니다.")}finally{setSending(false)}};
   useEffect(()=>{if(!draftRequest||handledDraft.current===draftRequest.key)return;handledDraft.current=draftRequest.key;const items=draftRequest.contextItems?.length?draftRequest.contextItems:initial;setConversationId("");setMessages([]);setContextItems(items);setMessage(draftRequest.prompt?.trim()||"");setNotice(items.length?`${items.length}개 업무 자료를 AI 문맥에 추가했습니다. 질문을 입력해 주세요.`:"")},[draftRequest?.key]);
 
   return <div className={`wv2-ai wv2-connected-ai ${connected?"connected":"disconnected"}`}>
@@ -86,7 +87,7 @@ export function ContinuingAiHomeWorkspace(){
   };
   const loadList=async(preferred?:string)=>{
     const response=await fetch("/api/ai/conversations",{cache:"no-store"});
-    const data=await response.json();
+    const data=await readAiResponse(response);
     if(!response.ok)throw new Error(data.error||"AI 대화를 불러오지 못했습니다.");
     const next=(data.conversations??[]) as Conversation[];
     setConversations(next);
@@ -101,7 +102,7 @@ export function ContinuingAiHomeWorkspace(){
   },[]);
   const loadDetail=async(id:string)=>{
     const response=await fetch(`/api/ai/conversations?id=${encodeURIComponent(id)}`,{cache:"no-store"});
-    const data=await response.json();
+    const data=await readAiResponse(response);
     if(!response.ok)throw new Error(data.error||"대화 내용을 불러오지 못했습니다.");
     setMessages(withArtifactTypes(data.messages??[]));
   };
@@ -112,7 +113,7 @@ export function ContinuingAiHomeWorkspace(){
   const patchConversation=async(patch:{title?:string;groupName?:string},id=selectedId)=>{
     if(!id)return;
     const response=await fetch("/api/ai/conversations",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({id,...patch})});
-    const data=await response.json();
+    const data=await readAiResponse(response);
     if(!response.ok)throw new Error(data.error||"대화를 변경하지 못했습니다.");
     setConversations(current=>current.map(item=>item.id===id?{...item,...patch}:item));
   };
@@ -158,7 +159,7 @@ export function ContinuingAiHomeWorkspace(){
     if(!selected)return;
     try{
       const response=await fetch(`/api/ai/conversations?id=${encodeURIComponent(selected.id)}`,{method:"DELETE"});
-      const data=await response.json();
+      const data=await readAiResponse(response);
       if(!response.ok)throw new Error(data.error||"대화를 삭제하지 못했습니다.");
       setConversations(current=>{const next=current.filter(item=>item.id!==selected.id);setSelectedId(next[0]?.id||"");return next});
       setMessages([]);setNotice("대화를 삭제했습니다.");
@@ -174,15 +175,15 @@ export function ContinuingAiHomeWorkspace(){
     const content=reply.trim();stickToBottom.current=true;setSending(true);setReply("");setMessages(current=>[...current,{role:"user",content}]);
     try{
       const response=await fetch("/api/ai/conversations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:selected.id,title:selected.title,source:selected.source,contextType:selected.contextType,contextTitle:selected.contextTitle,contextItems:selected.contextItems,message:content})});
-      const data=await response.json();
-      if(!response.ok)throw new Error(data.error||"AI 응답을 받지 못했습니다.");
+      const data=await readAiResponse(response);
+      if(!response.ok||data.error)throw new Error(data.error||"AI 응답을 받지 못했습니다.");
       if(data.answer){
         const artifactType=response.ok?detectAiArtifactType(content)||undefined:undefined;
         setMessages(current=>[...current,{role:"assistant",content:data.answer,artifactType}]);
         if(artifactType)saveAiArtifactResult({type:artifactType,content:data.answer,fileBase:safeFileBase(selected.contextTitle||selected.title),title:selected.title,project:selected.contextTitle.split(" · ")[0]||"개인 업무",source:`${selected.source} · ${artifactLabel(artifactType)} 생성`,conversationId:selected.id,conversationTitle:selected.title});
       }
       setNotice(data.warning||data.error||"");await loadList(selected.id);
-    }catch(reason){setNotice(reason instanceof Error?reason.message:"AI 응답을 받지 못했습니다.");await loadDetail(selected.id).catch(()=>undefined)}
+    }catch(reason){setReply(previous=>previous||content);setNotice(reason instanceof Error?reason.message:"AI 응답을 받지 못했습니다.");await loadDetail(selected.id).catch(()=>undefined)}
     finally{setSending(false)}
   };
 

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import {AiFailure,requestAi,slideInstruction,isSlideSummary} from "../response-check";
 import { getChatGPTUser } from "../../../chatgpt-auth";
 import { buildAiGovernancePrompt } from "../ai-governance";
 import {contextErrorResponse,resolveRequestContext} from "../../../../db/request-context";
@@ -132,7 +133,7 @@ async function findDeliverableVersion(db: D1, item: ContextItem, projectName: st
       JOIN deliverable_versions v ON v.deliverable_id=d.id
       WHERE d.id=? AND p.company_id=? AND v.deleted_at IS NULL
       ORDER BY v.revision DESC LIMIT 1`).bind(item.id, companyId).first<any>();
-    if (exact) return exact;
+    if (exact || item.kind==="문서") return exact;
   }
 
   const title = item.title?.trim();
@@ -193,7 +194,7 @@ async function resolveContextFiles(db: D1, filesBucket: R2Bucket | undefined, it
 
 async function callOpenAI(projectName: string, contextItems: ContextItem[], contextFiles: ContextFile[], history: any[], message: string) {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) throw new Error("OPENAI_API_KEY가 설정되지 않았습니다.");
+  if (!apiKey) throw new AiFailure("OPENAI_API_KEY가 설정되지 않았습니다.");
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-5-mini";
   const userContent: any[] = [{ type: "input_text", text: message }];
   for (const file of contextFiles) {
@@ -209,19 +210,23 @@ async function callOpenAI(projectName: string, contextItems: ContextItem[], cont
     ...(history || []).map((row: any) => ({ role: row.role === "assistant" ? "assistant" : "user", content: String(row.content || "") })),
     { role: "user", content: userContent },
   ];
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization:`Bearer ${apiKey}` },
-    body: JSON.stringify({ model, input, store:false, reasoning:{effort:"minimal"}, max_output_tokens:MAX_OUTPUT_TOKENS, prompt_cache_key:PROMPT_CACHE_KEY }),
-  });
-  const data = await response.json() as OpenAIResponse;
-  if (!response.ok) throw new Error(data.error?.message || `OpenAI API 오류 (${response.status})`);
+  input[0].content+=slideInstruction(message);
+  const data=await requestAi(model,apiKey,input,MAX_OUTPUT_TOKENS,PROMPT_CACHE_KEY) as OpenAIResponse;
   const answer = extractOutputText(data);
   if (!answer) throw new Error("OpenAI 응답 내용이 비어 있습니다.");
   return { answer, model, responseId: data.id || "" };
 }
 
 export async function POST(request: Request) {
+  try { return await handleMessage(request); }
+  catch(error) {
+    const id=crypto.randomUUID();
+    console.error("[ai/message]",id,error instanceof Error?error.name:"unknown");
+    return Response.json({error:`대화 처리 중 오류가 발생했습니다. 확인 번호 ${id}`},{status:500});
+  }
+}
+
+async function handleMessage(request:Request) {
   const authenticated=await getChatGPTUser();
   const input = await request.json() as ChatInput;
   const message = input.message?.trim();
@@ -240,7 +245,7 @@ export async function POST(request: Request) {
   const previous = existingConversation
     ? await db.prepare(`SELECT role,content FROM ai_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT ${MAX_HISTORY_MESSAGES}`).bind(conversationId).all()
     : { results: [] as any[] };
-  const history = [...(previous.results || [])].reverse().filter(row => !/OpenAI (파일 분석|응답|연결)/.test(String(row.content || "")));
+  const history = [...(previous.results || [])].reverse().filter(row => !/질문은 (?:MY AI 대화에 )?저장되었습니다\.$|OpenAI (파일 분석|응답|연결)/.test(String(row.content || "")));
   const persistedContext = contextItems.map(item => {
     const file = contextFiles.find(candidate => candidate.contextId === item.id || candidate.title === item.title);
     return file ? { ...item, id: file.contextId, fileName: file.fileName, revision: file.revision, fileAttached: true } : item;
@@ -262,11 +267,14 @@ export async function POST(request: Request) {
   try {
     let analyzedFiles = contextFiles;
     let warning = "";
+    const documents=contextItems.filter(item=>["문서","산출물","요청 첨부문서"].includes(item.kind||""));
+    const needsFiles=documents.length>0 && (isSlideSummary(message)||/요약|정리/.test(message));
+    if(needsFiles && contextFiles.length!==documents.length) throw new AiFailure("선택한 원본을 모두 읽지 못했습니다. 파일 등록 여부와 제한(최대 5개, 각 12MB)을 확인해 주세요.");
     let generated: Awaited<ReturnType<typeof callOpenAI>>;
     try {
       generated = await callOpenAI(input.projectName || "", persistedContext, contextFiles, history, message);
     } catch (fileError) {
-      if (!contextFiles.length) throw fileError;
+      if (needsFiles || (fileError instanceof AiFailure && !fileError.fileRejected) || !contextFiles.length) throw fileError;
       analyzedFiles = [];
       warning = "원본 파일 직접 분석을 사용할 수 없어 등록된 문서·업무 문맥을 기준으로 답변했습니다.";
       generated = await callOpenAI(
@@ -284,11 +292,11 @@ export async function POST(request: Request) {
     return Response.json({ ok:true, conversationId, answer:generated.answer, warning, fileFallback:Boolean(warning), model:generated.model, responseId:generated.responseId, attachedFiles:analyzedFiles.map(file => ({ contextId:file.contextId, deliverableId:file.deliverableId, fileName:file.fileName, revision:file.revision, bytes:file.bytes, contentType:file.contentType || "" })) });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "AI 응답을 생성하지 못했습니다.";
-    const savedNotice = `${aiConnectionMessage(detail)} 질문은 MY AI 대화에 저장되었습니다.`;
+    const savedNotice = `${error instanceof AiFailure ? error.message : aiConnectionMessage(detail)} 질문은 MY AI 대화에 저장되었습니다.`;
     await db.batch([
       db.prepare(`INSERT INTO ai_messages (id,conversation_id,role,content,citations,created_at) VALUES (?,?,?,?,?,?)`).bind(crypto.randomUUID(), conversationId, "assistant", savedNotice, JSON.stringify([]), now + 1),
       db.prepare("UPDATE ai_conversations SET updated_at=? WHERE id=? AND company_id=? AND user_id=?").bind(now + 1, conversationId, context.companyId, context.userId),
     ]);
-    return Response.json({ error:detail, conversationId, saved:true, answer:savedNotice, attachedFiles:0 }, { status:502 });
+    return Response.json({ ok:false, error:savedNotice, conversationId, saved:true, attachedFiles:0 }, { status:422 });
   }
 }
