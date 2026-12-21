@@ -7,7 +7,8 @@ import {useFeatureSettings} from "./feature-settings";
 import {drawingTypeLabel} from "./drawing-type-label";
 import {ProjectBomTree} from "./project-bom-tree";
 import {initialExpansion,type BomRow,type Part,type Expansion} from "./project-bom-model";
-import {V2ListTable} from "./v2-list-table";
+import {publishAiSelection,useAiContextSelection} from "./ai-context-selection";
+import {V2ListTable,V2ListSelectAll} from "./v2-list-table";
 import {useColumnFilters,type ColumnSelection} from "./use-column-filters";
 import type {DocumentPreviewTarget} from "./document-preview-session";
 import "./project-deliverables-list.css";
@@ -108,15 +109,25 @@ export default function ProjectPlmTabsBridge({onActiveChange,onPreviewDocument,r
   if(!tabHost||!canvasHost)return null;
   return <>
     {createPortal(<><button data-project-plm-tab="deliverables" className={active==="deliverables"?"active":""} onClick={()=>setActive("deliverables")}><FileText size={18}/>산출물</button>{features.drawings&&<button data-project-plm-tab="drawings" className={active==="drawings"?"active":""} onClick={()=>setActive("drawings")}><DrawingIcon size={18}/>도면</button>}{features.partBom&&<button data-project-plm-tab="bom" className={active==="bom"?"active":""} onClick={()=>setActive("bom")}><GitBranch size={18}/>BOM</button>}</>,tabHost)}
-    {active&&(active!=="drawings"||features.drawings)&&(active!=="bom"||features.partBom)&&createPortal(<section className={`project-plm-view${active==="deliverables"?" project-deliverables-view":active==="bom"?" project-bom-view":""}`}>{loading?<div className="project-plm-state">데이터를 불러오는 중…</div>:error?<div className="project-plm-state error">{error}</div>:active==="deliverables"?<DeliverableList key={projectId} initialSelection={projectId?selections[projectId]:undefined} onSelectionChange={rememberFilters} rows={documentRows} versions={versions} taskMap={taskMap} onOpen={item=>{if(project&&item.taskId)onOpenProjectTask?.(project.id,item.taskId)}} onPreview={onPreviewDocument}/>:active==="drawings"?<DrawingList rows={drawingRows} versions={versions} taskMap={taskMap} onOpen={item=>item.taskId&&openTask(item.taskId)} onPreview={openDrawingPreview}/>:projectId&&<ProjectBomTree
+    {active&&(active!=="drawings"||features.drawings)&&(active!=="bom"||features.partBom)&&createPortal(<section className={`project-plm-view${active==="deliverables"?" project-deliverables-view":active==="bom"?" project-bom-view":""}`}>{loading?<div className="project-plm-state">데이터를 불러오는 중…</div>:error?<div className="project-plm-state error">{error}</div>:active==="deliverables"?<DeliverableList key={projectId} project={project} initialSelection={projectId?selections[projectId]:undefined} onSelectionChange={rememberFilters} rows={documentRows} versions={versions} taskMap={taskMap} onOpen={item=>{if(project&&item.taskId)onOpenProjectTask?.(project.id,item.taskId)}} onPreview={onPreviewDocument}/>:active==="drawings"?<DrawingList rows={drawingRows} versions={versions} taskMap={taskMap} onOpen={item=>item.taskId&&openTask(item.taskId)} onPreview={openDrawingPreview}/>:projectId&&<ProjectBomTree
       parts={parts} links={projectBom} expansion={bomExpansion[projectId]??initialExpansion}
       onChange={next=>setBomExpansion(previous=>({...previous,[projectId]:next}))}
     />}</section>,canvasHost)}
   </>;
 }
 
-function DeliverableList({rows,versions,taskMap,onOpen,onPreview,initialSelection,onSelectionChange}:{initialSelection?:ColumnSelection;onSelectionChange:(selection:ColumnSelection)=>void;rows:Deliverable[];versions:Version[];taskMap:Map<string,Task>;onOpen:(item:Deliverable)=>void;onPreview?: (target:DocumentPreviewTarget)=>void}){
-  const latestVersion=(item:Deliverable)=>versions.filter(version=>version.deliverableId===item.id).sort((a,b)=>b.revision-a.revision)[0];
+function DeliverableList({project,rows,versions,taskMap,onOpen,onPreview,initialSelection,onSelectionChange}:{project:Project|null;initialSelection?:ColumnSelection;onSelectionChange:(selection:ColumnSelection)=>void;rows:Deliverable[];versions:Version[];taskMap:Map<string,Task>;onOpen:(item:Deliverable)=>void;onPreview?: (target:DocumentPreviewTarget)=>void}){
+  const source="문서 · 산출물";
+  const selection=useAiContextSelection(source);
+  const latestById=useMemo(()=>{
+    const latest=new Map<string,Version>();
+    for(const version of versions){
+      const previous=latest.get(version.deliverableId);
+      if(!previous||previous.revision<version.revision)latest.set(version.deliverableId,version);
+    }
+    return latest;
+  },[versions]);
+  const latestVersion=(item:Deliverable)=>latestById.get(item.id);
   const revisionLabel=(item:Deliverable)=>{const latest=latestVersion(item);return latest?`Rev.${String(latest.revision).padStart(2,"0")}`:item.version||((item.revisionCount||0)>0?`Rev.${String(item.revisionCount).padStart(2,"0")}`:"미등록")};
   const taskLabel=(item:Deliverable)=>{const task=item.taskId?taskMap.get(item.taskId):undefined;return task?`${task.wbsCode} ${task.name}`:"프로젝트 공통"};
   const filters=useColumnFilters(rows,[
@@ -129,11 +140,38 @@ function DeliverableList({rows,versions,taskMap,onOpen,onPreview,initialSelectio
   ],undefined,initialSelection);
   useEffect(()=>{onSelectionChange(filters.selected)},[filters.selected,onSelectionChange]);
   const registeredCount=rows.filter(item=>registered(item,versions)).length,requiredMissing=rows.filter(item=>(Number(item.required)===1||item.required===true)&&!registered(item,versions)).length;
+  const contextFor=(item:Deliverable)=>{
+    const latest=latestVersion(item);
+    const task=item.taskId?taskMap.get(item.taskId):undefined;
+    return {
+      id:item.id,kind:"문서",title:item.name,
+      meta:[project?.code||"프로젝트 미지정",task?.wbsCode||"프로젝트 공통",latest?`Rev.${latest.revision}`:revisionLabel(item)].join(" · "),
+      fileName:latest?.fileName,revision:latest?.revision,fileAttached:Boolean(latest),
+    };
+  };
+  const selectable=filters.rows.filter(item=>registered(item,versions));
+  const selectedIds=new Set(selection.selected.filter(item=>item.kind==="문서").map(item=>item.id));
+  const remaining=selectable.filter(item=>!selectedIds.has(item.id));
+  const all=selectable.length>0&&!remaining.length;
+  const toggleVisible=()=>{
+    const visibleIds=new Set(selectable.map(item=>item.id));
+    publishAiSelection(source,all
+      ?selection.selected.filter(item=>item.kind!=="문서"||!item.id||!visibleIds.has(item.id))
+      :[...selection.selected,...remaining.map(contextFor)]);
+  };
+  const selectColumn={key:"select",label:"선택",width:44,header:<V2ListSelectAll
+    label="조회된 등록 산출물 전체 선택" disabled={!selectable.length} checked={all}
+    mixed={!all&&remaining.length<selectable.length} onChange={toggleVisible}/>};
   const columns=[{key:"source",label:"구분",width:130},{key:"name",label:"산출물명",width:280,grow:true},{key:"task",label:"WBS / Task",width:300,grow:true},{key:"registration",label:"등록",width:100},{key:"status",label:"상태",width:100},{key:"revision",label:"Revision",width:110},{key:"preview",label:"미리보기",width:100}].map(column=>({...column,header:column.key==="preview"?column.label:filters.heading(column.key)}));
   return <div className="project-deliverables-list">
     <header className="project-deliverables-summary"><b>프로젝트 산출물</b><div><span>전체 <strong>{rows.length}</strong></span><span>등록 <strong>{registeredCount}</strong></span><span>필수 미등록 <strong className="warn">{requiredMissing}</strong></span>{filters.rows.length!==rows.length&&<span>조회 <strong>{filters.rows.length}</strong></span>}</div></header>
-    <V2ListTable label="프로젝트 산출물" columns={columns} empty={!filters.rows.length?(rows.length?"조건에 맞는 산출물이 없습니다.":"등록된 프로젝트 산출물이 없습니다."):undefined}>
+    <V2ListTable label="프로젝트 산출물" columns={[selectColumn,...columns]} empty={!filters.rows.length?(rows.length?"조건에 맞는 산출물이 없습니다.":"등록된 프로젝트 산출물이 없습니다."):undefined}>
       {filters.rows.map(item=><tr key={item.id} data-clickable={item.taskId?true:undefined} onClick={()=>{if(item.taskId)onOpen(item)}}>
+        <td onClick={event=>event.stopPropagation()}>
+          <input type="checkbox" aria-label={item.name+" AI 자료 선택"} disabled={!registered(item,versions)}
+            checked={registered(item,versions)&&selectedIds.has(item.id)}
+            onChange={()=>selection.toggle(contextFor(item))}/>
+        </td>
         <td><span className="v2-list-cell">{sourceLabel(item)}</span></td>
         <td><button className="v2-list-name" onClick={event=>{event.stopPropagation();onOpen(item)}} disabled={!item.taskId} data-v2-tip={item.name} aria-label={item.name}><b>{item.name}</b></button></td>
         <td><span className="v2-list-cell" data-v2-tip={taskLabel(item)}>{taskLabel(item)}</span></td>
