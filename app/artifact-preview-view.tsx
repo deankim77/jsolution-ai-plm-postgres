@@ -1,5 +1,6 @@
 "use client";
 
+import "./ai-artifact-preview.css";
 import {reportSlides} from "../lib/report-slides";
 import { useMemo,useState,useEffect,useRef } from "react";
 import { ChevronLeft,ChevronRight,Download,Maximize2,Minimize2,Minus,Plus,PanelLeft } from "lucide-react";
@@ -71,7 +72,7 @@ function SlideViewer({data}:{data:ArtifactPreviewData}){
     if(!el)return;
     const observer=new ResizeObserver(([entry])=>{
       const {width,height}=entry.contentRect;
-      measure({width,height});
+      if(width>2&&height>2)measure({width,height});
     });
     observer.observe(el);
     return ()=>observer.disconnect();
