@@ -110,7 +110,43 @@ async function generateOpenAI(contextTitle:string,items:ContextItem[],files:Cont
 export async function GET(request: Request) {
   const authenticated=await getChatGPTUser();const {DB:db}=await runtime();await ensureAiWorkspace(db);let context;try{context=await resolveRequestContext(request,db,{email:authenticated?.email})}catch(reason){return contextErrorResponse(reason)??Response.json({error:"로그인이 필요합니다."},{status:401})}const conversationId=new URL(request.url).searchParams.get("id");
   if(conversationId){const conversation=await db.prepare(`SELECT id,title,source,context_type AS contextType,context_title AS contextTitle,context_items AS contextItems,group_name AS groupName,created_at AS createdAt,updated_at AS updatedAt FROM ai_conversations WHERE id=? AND company_id=? AND user_id=?`).bind(conversationId,context.companyId,context.userId).first<any>();if(!conversation)return Response.json({error:"대화를 찾을 수 없습니다."},{status:404});const messages=await db.prepare(`SELECT id,role,content,citations,created_at AS createdAt FROM ai_messages WHERE conversation_id=? ORDER BY created_at ASC,id ASC`).bind(conversationId).all();return Response.json({conversation:{...conversation,contextItems:parseArray<ContextItem>(conversation.contextItems)},messages:(messages.results??[]).map((row:any)=>({...row,citations:parseArray<unknown>(row.citations)}))});}
-  const result=await db.prepare(`SELECT id,title,source,context_type AS contextType,context_title AS contextTitle,context_items AS contextItems,group_name AS groupName,created_at AS createdAt,updated_at AS updatedAt FROM ai_conversations WHERE company_id=? AND user_id=? ORDER BY updated_at DESC LIMIT 100`).bind(context.companyId,context.userId).all();return Response.json({conversations:(result.results??[]).map((row:any)=>({...row,contextItems:parseArray<ContextItem>(row.contextItems)}))});
+  const result=await db.prepare(`SELECT c.id,c.title,c.source,c.context_type AS contextType,c.context_title AS contextTitle,
+    c.context_items AS contextItems,c.group_name AS groupName,c.created_at AS createdAt,c.updated_at AS updatedAt,
+    (SELECT m.content FROM ai_messages m WHERE m.conversation_id=c.id AND m.role='user' ORDER BY m.created_at,m.id LIMIT 1) AS question,
+    (SELECT m.citations FROM ai_messages m WHERE m.conversation_id=c.id AND m.role='user' ORDER BY m.created_at,m.id LIMIT 1) AS initial_refs,
+    (SELECT m.content FROM ai_messages m WHERE m.conversation_id=c.id AND m.role='assistant' ORDER BY m.created_at,m.id LIMIT 1) AS first_reply
+    FROM ai_conversations c WHERE c.company_id=? AND c.user_id=? ORDER BY c.updated_at DESC,c.id`).bind(context.companyId,context.userId).all();
+  const conversations=(result.results??[]).map(({initial_refs,first_reply,...row})=>{
+    const contextItems=parseArray<ContextItem>(row.contextItems);
+    const refs=new Map<string,ContextItem>();
+    for(const item of [...parseArray<ContextItem>(initial_refs),...contextItems]){
+      if(!item)continue;
+      const key=JSON.stringify([item.kind,item.id||item.title,item.revision]);
+      if(!refs.has(key))refs.set(key,item);
+    }
+    return {...row,contextItems,references:[...refs.values()],answered:Boolean(first_reply&&!/질문은 (?:MY AI 대화에 )?저장되었습니다\.$/.test(first_reply.trim()))};
+  });
+  const ids=[...new Set(conversations.flatMap(c=>c.references.map(r=>r.id).filter(Boolean)))];
+  if(ids.length){
+    const admin=context.systemRoles.some(role=>["SUPER_ADMIN","ADMIN","SYSTEM_ADMIN"].includes(role));
+    const access=admin?"":"AND EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id=p.id AND pm.user_id=?)";
+    const params=[context.companyId,...(admin?[]:[context.userId]),...ids];
+    const placeholders=ids.map(()=>"?").join(",");
+    const rows=await db.prepare(`SELECT d.id,p.id AS project_id,p.name AS project_name,p.code,t.wbs_code,v.id AS version_id,v.revision
+      FROM deliverables d JOIN projects p ON p.id=d.project_id LEFT JOIN wbs_tasks t ON t.id=d.task_id AND t.project_id=p.id
+      LEFT JOIN deliverable_versions v ON v.deliverable_id=d.id AND v.deleted_at IS NULL
+      WHERE p.company_id=? ${access} AND d.id IN (${placeholders})
+      UNION ALL SELECT t.id,p.id,p.name,p.code,t.wbs_code,NULL,NULL FROM wbs_tasks t JOIN projects p ON p.id=t.project_id
+      WHERE p.company_id=? ${access} AND t.id IN (${placeholders})`).bind(...params,...params).all();
+    const byId=new Map(),versions=new Map();
+    for(const row of rows.results??[]){
+      byId.set(row.id,{projectId:row.project_id,projectName:row.project_name,projectCode:row.code,wbsCode:row.wbs_code});
+      if(row.version_id)versions.set(row.id+"@"+row.revision,row.version_id);
+    }
+    for(const c of conversations)c.references=c.references.map(item=>({...item,...byId.get(item.id),versionId:versions.get(item.id+"@"+Number(item.revision))}));
+  }
+  return Response.json({conversations});
+
 }
 
 export async function POST(request: Request) {

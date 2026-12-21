@@ -177,9 +177,14 @@ export default function NewWorkViewApp(){
   },[]);
   useEffect(()=>{
     const openArtifact=(event:Event)=>{const detail=(event as CustomEvent<ArtifactPreviewData>).detail;if(!detail?.type||!detail.content)return;if(workspaceView!=="artifact-preview")artifactPreviewOrigin.current=activeWorkspaceTab;setArtifactPreview(detail);setWorkspaceView("artifact-preview")};
+    const previewReference=(event:Event)=>{
+      const target=(event as CustomEvent<{deliverableId:string;versionId:string;name:string}>).detail;
+      if(target?.deliverableId&&target.versionId)openDocumentPreview(target);
+    };
+    window.addEventListener("jsolution-ai-reference-preview",previewReference);
     window.addEventListener("jsolution-ai-artifact-preview",openArtifact);
-    return()=>window.removeEventListener("jsolution-ai-artifact-preview",openArtifact);
-  },[activeWorkspaceTab,workspaceView,features]);
+    return()=>{window.removeEventListener("jsolution-ai-reference-preview",previewReference);window.removeEventListener("jsolution-ai-artifact-preview",openArtifact)};
+  },[activeWorkspaceTab,workspaceView,features,workspaceTabs,project?.id]);
   useEffect(()=>{
     const controller=new AbortController();
     let active=true;
