@@ -11,7 +11,7 @@ import type {AiDraftRequest,ContextItem} from "./connected-ai-workspaces-impl";
 import "./connected-ai-panel.css";
 
 type ChatMessage={id?:string;role:"user"|"assistant";content:string;createdAt?:number;artifactType?:AiArtifactType};
-type Conversation={id:string;title:string;source:string;contextType:string;contextTitle:string;contextItems:ContextItem[];groupName?:string;updatedAt:number};
+import {HistoryLabel,References,ProjectFilter,matches,type HistoryItem as Conversation} from "./ai-conversation-label";
 type SearchResult={id:string;kind:"project"|"task"|"document"|"issue";projectId:string;taskId?:string;eyebrow:string;title:string;meta:string};
 type Project={id:string;code:string;name:string};
 type Task={id:string;wbsCode:string;name:string;progress:number;status:string;deliverables:Array<{id?:string;name:string}>};
@@ -36,6 +36,7 @@ function MessageList({messages,sending,endRef,title}:{messages:ChatMessage[];sen
 }
 
 export function ConnectedAiPanel({task,project,draftRequest}:{task?:Task;project:Project|null;draftRequest?:AiDraftRequest|null}){
+  const [historyProject,setHistoryProject]=useState("");
   const initial=useMemo<ContextItem[]>(()=>task?[{id:task.id,kind:"WBS",title:`${task.wbsCode} ${task.name}`,meta:`진척률 ${task.progress}% · 상태 ${statusLabel(task.status)}`}]:project?[{id:project.id,kind:"프로젝트",title:project.name,meta:project.code}]:[],[task?.id,task?.name,task?.wbsCode,task?.progress,task?.status,project?.id,project?.name,project?.code]);
   const [mode,setMode]=useState<PanelMode>("chat");
   const [contextItems,setContextItems]=useState<ContextItem[]>(initial);
@@ -49,6 +50,7 @@ export function ConnectedAiPanel({task,project,draftRequest}:{task?:Task;project
   const [query,setQuery]=useState("");
   const [results,setResults]=useState<SearchResult[]>([]);
   const [recentConversationId,setRecentConversationId]=useState("");
+  const [historyQuery,setHistoryQuery]=useState("");
   const [recentContextItems,setRecentContextItems]=useState<ContextItem[]>([]);
   const [recentMessages,setRecentMessages]=useState<ChatMessage[]>([]);
   const [recentMessage,setRecentMessage]=useState("");
@@ -88,8 +90,8 @@ export function ConnectedAiPanel({task,project,draftRequest}:{task?:Task;project
       {notice&&<p className="wv2-panel-notice">{notice}</p>}
       <label className="wv2-ai-input wv2-ai-panel-input"><textarea rows={3} value={message} onChange={event=>setMessage(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void sendChat()}}} disabled={!contextItems.length||sending} placeholder="선택한 자료를 기준으로 질문하세요"/><button disabled={!contextItems.length||sending||!message.trim()} onClick={()=>sendChat()}><Send size={18}/></button></label>
     </>:<>
-      <section className="wv2-ai-history wv2-ai-recent-tab"><header><b>최근 AI대화</b><span>{conversations.length}개</span></header><div>{conversations.slice(0,8).map(item=><button key={item.id} className={recentConversationId===item.id?"active":""} onClick={()=>void resume(item.id)}><MessageSquareText size={18}/><span><b>{item.title}</b><small>{item.contextItems.length}개 문맥</small></span><ChevronRight size={18}/></button>)}</div></section>
-      {recentConversationId?<><div className="wv2-ai-recent-context"><Link2 size={18}/><span>{recentContextItems.length}개 문맥으로 이어서 대화합니다.</span></div><MessageList messages={recentMessages} sending={recentSending} endRef={recentMessageEndRef} title={conversations.find(item=>item.id===recentConversationId)?.title||"AI 대화"}/>{notice&&<p className="wv2-panel-notice">{notice}</p>}<label className="wv2-ai-input wv2-ai-panel-input"><textarea rows={3} value={recentMessage} onChange={event=>setRecentMessage(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void sendRecent()}}} disabled={recentSending} placeholder="이 AI 대화를 이어서 질문하세요"/><button disabled={recentSending||!recentMessage.trim()} onClick={()=>void sendRecent()}><Send size={18}/></button></label></>:<div className="wv2-ai-welcome wv2-ai-panel-fill"><MessageSquareText size={26}/><h3>이어갈 AI 대화를 선택해 주세요.</h3><p>최근 AI대화를 선택하면 저장된 문맥과 대화 내용을 그대로 불러옵니다.</p></div>}
+      <section className="wv2-ai-history wv2-ai-recent-tab"><header><b>최근 AI대화</b><input className="ai-history-search" aria-label="최근 대화 검색" placeholder="대화·문서·WBS 검색" value={historyQuery} onChange={e=>setHistoryQuery(e.target.value)}/><ProjectFilter items={conversations} value={historyProject} onChange={setHistoryProject}/></header><div>{conversations.filter(item=>matches(item,historyQuery,historyProject)).map(item=><button key={item.id} className={recentConversationId===item.id?"active":""} onClick={()=>void resume(item.id)}><MessageSquareText size={18}/><HistoryLabel item={item}/><ChevronRight size={18}/></button>)}</div></section>
+      {recentConversationId?<><div className="wv2-ai-recent-context"><Link2 size={18}/>{conversations.filter(c=>c.id===recentConversationId).map(c=><References key={c.id} item={c}/>)}</div><MessageList messages={recentMessages} sending={recentSending} endRef={recentMessageEndRef} title={conversations.find(item=>item.id===recentConversationId)?.title||"AI 대화"}/>{notice&&<p className="wv2-panel-notice">{notice}</p>}<label className="wv2-ai-input wv2-ai-panel-input"><textarea rows={3} value={recentMessage} onChange={event=>setRecentMessage(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void sendRecent()}}} disabled={recentSending} placeholder="이 AI 대화를 이어서 질문하세요"/><button disabled={recentSending||!recentMessage.trim()} onClick={()=>void sendRecent()}><Send size={18}/></button></label></>:<div className="wv2-ai-welcome wv2-ai-panel-fill"><MessageSquareText size={26}/><h3>이어갈 AI 대화를 선택해 주세요.</h3><p>최근 AI대화를 선택하면 저장된 문맥과 대화 내용을 그대로 불러옵니다.</p></div>}
     </>}
   </div>;
 }
