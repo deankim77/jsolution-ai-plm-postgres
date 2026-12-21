@@ -56,3 +56,38 @@
 .flow-files small {display:block;margin-top:3px}
 .flow-preview {position:fixed;inset:4%;background:var(--v2-surface-content);box-shadow:0 0 0 100vmax #12213480;z-index:1200;overflow:auto}
 @media(max-width:1200px){.flow-split,.flow-docs {grid-template-columns:minmax(0,1fr)}}
+
+.flow-design.flow-compose>header {padding:8px 14px}
+.flow-design.flow-compose>main {grid-template-rows:auto minmax(0,1fr);overflow:hidden;padding:8px 12px;gap:8px}
+.flow-compose :is(.flow-route,.flow-checks) {padding:7px 12px}
+.flow-compose .flow-strip {padding-top:5px}
+.flow-panes {display:grid;min-height:0;container-type:inline-size}
+.flow-panes>div {min-width:0;min-height:0;overflow:auto}
+.flow-panes>[role=separator] {cursor:col-resize;touch-action:none;background:linear-gradient(var(--line),var(--line)) center/3px 48px no-repeat}
+.flow-panes>[role=separator]:is(:hover,:focus-visible) {background-color:var(--soft);outline:1px solid var(--teal)}
+.flow-request {background:var(--v2-surface-content);border:1px solid var(--line);border-radius:7px;padding:12px;font-size:var(--v2-font-size-body)}
+.flow-request .wv2-workflow-form {margin:9px 0;gap:8px}
+.flow-request :is(label,input,textarea,select) {min-width:0}
+.flow-request .flow-directory {justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}
+.flow-assignment {display:grid;grid-template-columns:minmax(0,1fr) 44%;align-items:center;gap:8px;border-top:1px solid var(--line);padding:7px;overflow-wrap:anywhere}
+.flow-assignment[data-active=true] {background:var(--soft);box-shadow:inset 3px 0 var(--teal)}
+.flow-assignment small {display:block;margin-top:3px;color:var(--muted);font-size:var(--v2-font-size-caption)}
+.flow-assignment select {width:100%;min-height:var(--v2-control-height);border:1px solid var(--line);border-radius:var(--v2-radius-sm);font-size:var(--v2-font-size-control);background:var(--v2-surface-content)}
+.flow-assignment select.required {border-color:#d97706;background:#fffaf0}
+.flow-panes .flow-docs {height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,3fr) minmax(165px,2fr);gap:8px}
+.flow-panes .flow-docs>section {display:flex;flex-direction:column;min-height:0;overflow:auto}
+.flow-panes .flow-files {max-height:none;min-height:80px}
+.flow-panes .flow-files span {display:flex;align-items:center;gap:10px;justify-content:space-between}
+.flow-panes .flow-files :is(b,small) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+.flow-panes .flow-files small {max-width:46%}
+.flow-compose .flow-checks {border-radius:0}
+@container(max-width:940px){
+  .flow-panes .wv2-workflow-form .two {grid-template-columns:minmax(0,1fr)}
+  .flow-assignment {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:960px),(max-height:560px){
+  .flow-design.flow-compose>main {overflow:auto;grid-template-rows:auto auto}
+  .flow-panes {display:block}
+  .flow-panes>[role=separator] {display:none}
+  .flow-panes .flow-docs {height:780px;margin-top:8px}
+}
