@@ -195,7 +195,7 @@ async function resolveContextFiles(db: D1, filesBucket: R2Bucket | undefined, it
 async function callOpenAI(projectName: string, contextItems: ContextItem[], contextFiles: ContextFile[], history: any[], message: string) {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new AiFailure("OPENAI_API_KEY가 설정되지 않았습니다.");
-  const model = process.env.OPENAI_MODEL?.trim() || "gpt-5-mini";
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-6.1-terra";
   const userContent: any[] = [{ type: "input_text", text: message }];
   for (const file of contextFiles) {
     const dataUrl=toFileDataUrl(file);

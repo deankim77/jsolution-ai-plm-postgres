@@ -99,7 +99,7 @@ function systemPrompt(contextTitle:string,items:ContextItem[],files:ContextFile[
 function outputText(data:OpenAIResponse){if(data.output_text?.trim())return data.output_text.trim();return (data.output||[]).flatMap(item=>item.content||[]).filter(item=>item.type==="output_text"&&item.text).map(item=>item.text!.trim()).filter(Boolean).join("\n").trim();}
 async function generateOpenAI(contextTitle:string,items:ContextItem[],files:ContextFile[],history:any[],message:string){
   const apiKey=process.env.OPENAI_API_KEY?.trim();if(!apiKey)throw new AiFailure("OPENAI_API_KEY가 설정되지 않았습니다.");
-  const model=process.env.OPENAI_MODEL?.trim()||"gpt-5-mini",userContent:any[]=[{type:"input_text",text:message}];
+  const model=process.env.OPENAI_MODEL?.trim()||"gpt-6.1-terra",userContent:any[]=[{type:"input_text",text:message}];
   for(const file of files)userContent.push({type:"input_file",filename:file.fileName,file_data:toFileDataUrl(file)});
   const input:any[]=[{role:"developer",content:systemPrompt(contextTitle,items,files)},...(history||[]).map((row:any)=>({role:row.role==="assistant"?"assistant":"user",content:String(row.content||"")})),{role:"user",content:userContent}];
   input[0].content+=slideInstruction(message);
