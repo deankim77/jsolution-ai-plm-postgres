@@ -43,7 +43,7 @@ type Props={
   item?:DocumentPreviewDeliverable;
   versions:DocumentPreviewVersion[];
   onVersion:(id:string)=>void;
-  onRegisterRevision:(item:DocumentPreviewDeliverable)=>void;
+  onRegisterRevision?:(item:DocumentPreviewDeliverable)=>void;
   viewerRef:RefObject<HTMLDivElement|null>;
 };
 
@@ -136,7 +136,7 @@ export default function DocumentPreviewRenderer({projectId,tab,item,versions,onV
         <button className="wv2-preview-zoom-label" data-v2-tip="화면 맞춤" onClick={()=>{setFit(true);setZoom(100)}}>{fit?"맞춤":`${zoom}%`}</button>
         <button data-v2-tip="확대" aria-label="확대" onClick={()=>{setFit(false);setZoom(value=>Math.min(200,(fit?100:value)+10))}}><ZoomIn size={18}/></button>
         <button data-v2-tip="전체 화면" aria-label="전체 화면" onClick={()=>viewerRef.current?.requestFullscreen()}><Maximize2 size={18}/></button>
-        {item&&<button onClick={()=>onRegisterRevision(item)}><Upload size={18}/>{isDrawing(item)?"새 Rev 등록":"Revision 등록"}</button>}
+        {item&&onRegisterRevision&&<button onClick={()=>onRegisterRevision(item)}><Upload size={18}/>{isDrawing(item)?"새 Rev 등록":"Revision 등록"}</button>}
         <a href={download} download><Download size={18}/>다운로드</a>
       </div>
     </header>
