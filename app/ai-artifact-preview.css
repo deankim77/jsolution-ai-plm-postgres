@@ -24,3 +24,5 @@
 .ppt-list button:is(:hover,[aria-current]) {background:#e1f4f2;color:#006e69}
 .ppt-list button>span {display:block;width:160px;height:90px;overflow:hidden;margin:0 auto 6px;border:1px solid #dae4e7;pointer-events:none}
 .ppt-list .ppt-paper {transform:scale(.125);transform-origin:top left}
+
+.wv2:has(.ppt-view, .ai-native-artifact-preview) > :is(.wv2-ai-selection-bar, .wv2-panel:has(.wv2-connected-ai)) {display:none!important}
