@@ -176,10 +176,10 @@ export default function NewWorkViewApp(){
     window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
   },[]);
   useEffect(()=>{
-    const openArtifact=(event:Event)=>{const detail=(event as CustomEvent<ArtifactPreviewData>).detail;if(!detail?.type||!detail.content)return;artifactPreviewOrigin.current=null;setArtifactPreview(detail);setWorkspaceView("artifact-preview")};
+    const openArtifact=(event:Event)=>{const detail=(event as CustomEvent<ArtifactPreviewData>).detail;if(!detail?.type||!detail.content)return;if(workspaceView!=="artifact-preview")artifactPreviewOrigin.current=activeWorkspaceTab;setArtifactPreview(detail);setWorkspaceView("artifact-preview")};
     window.addEventListener("jsolution-ai-artifact-preview",openArtifact);
     return()=>window.removeEventListener("jsolution-ai-artifact-preview",openArtifact);
-  },[]);
+  },[activeWorkspaceTab,workspaceView,features]);
   useEffect(()=>{
     const controller=new AbortController();
     let active=true;
@@ -370,7 +370,8 @@ export default function NewWorkViewApp(){
         {workspaceView==="create-quality"&&workspaceEnabled("create-quality",features)&&<SourceCreateWorkspace kind="QUALITY" projects={projects} initialProjectId={workspaceTabs.find(item=>item.key===activeWorkspaceTab)?.entityId||""} editId={workspaceTabs.find(item=>item.key===activeWorkspaceTab)?.editId} onCancel={()=>finishCreateWorkspace("create-quality","quality")} onCreated={workflowId=>finishCreateWorkspace("create-quality","quality",workflowId)}/>}
         {workspaceView==="issues"&&<FilteredIssuesWorkspace project={project} projects={projects} tasks={tasks} initialProjectId={issueProjectPreset} onOpenTask={openProjectIssue} onAddIssue={taskId=>openWorkspaceTask(project?.id||"",taskId,"issue",true)} onOpenFilter={openWorkspaceFilter}/>}
         {workspaceView==="reports"&&<ReportsWorkspace project={project} projects={projects} onAi={openReportAi} onPreview={(data:ArtifactPreviewData)=>{artifactPreviewOrigin.current=activeWorkspaceTab;setArtifactPreview(data);setWorkspaceView("artifact-preview")}}/>}
-        {workspaceView==="my-ai"&&<ContinuingAiHomeWorkspace/>}
+        {workspaceTabs.some(tab=>tab.view==="my-ai")&&workspaceEnabled("my-ai",features)&&
+          <ContinuingAiHomeWorkspace key={sessionUser?.id} active={workspaceView==="my-ai"}/>}
         {workspaceView==="settings"&&<SystemSettingsSuite onMasterDataChanged={()=>{invalidateSharedDashboard();loadProjects()}}/>}
         {workspaceView==="wbs"&&<>
         {!project&&<div className="wv2-project-empty"><Folders size={34}/><h2>{loadError||"등록된 프로젝트가 없습니다."}</h2><p>저장된 프로젝트가 이곳에 표시됩니다.</p></div>}
