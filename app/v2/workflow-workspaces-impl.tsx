@@ -90,10 +90,19 @@ function WorkflowDocuments({documents,ids,change,tasks,query,search}:{documents:
     [d.name,d.type,d.drawingCode].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const chosen=available.filter(d=>checked.includes(d.id)).map(d=>d.id);
   const insert=(values:string[])=>{change([...new Set([...ids,...values.filter(id=>byId.has(id))])]);check(checked.filter(id=>!values.includes(id)))};
-  const info=(d:Deliverable)=><span><b>{d.name}</b><small>{d.documentKind==="drawing"?(d.drawingCode||"도면")+" · 도면":type(d)} · {d.version||(hasFile(d)?"등록 완료":"파일 미등록")}</small></span>;
+  const info=(d:Deliverable)=><span><b data-v2-tip={d.name}>{d.name}</b><small>{d.documentKind==="drawing"?(d.drawingCode||"도면")+" · 도면":type(d)} · {d.version||(hasFile(d)?"등록 완료":"파일 미등록")}</small></span>;
   const show=(d:Deliverable)=>hasFile(d)&&<button onClick={()=>open(d)}>미리보기</button>;
   const mime="application/x-workflow-document";
   return <div className="flow-docs">
+    <section data-empty={!ids.length} tabIndex={-1} aria-label="결재 대상 문서" onDragOver={e=>{if(e.dataTransfer.types.includes(mime))e.preventDefault()}} onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData(mime);if(id)insert(chosen.includes(id)?chosen:[id])}}>
+      <h3>결재 대상 문서 · {ids.length}건</h3>
+      {!!ids.length&&<p>결재 요청 후 목록이 고정되며 모든 단계에 동일하게 표시됩니다.</p>}
+      {!ids.length&&<p>라이브러리에서 문서를 추가하거나 여기로 끌어오세요.</p>}
+      <div className="flow-files">{ids.map(id=>{const d=byId.get(id);return <div key={id}>
+        {d?info(d):<span>문서 정보 확인 필요</span>}{d&&show(d)}
+        <button aria-label="연결 해제" data-v2-tip="결재 대상에서 제외" onClick={()=>change(ids.filter(v=>v!==id))}><X size={18}/></button>
+      </div>})}</div>
+    </section>
     <section><h3>프로젝트 문서 라이브러리 · {available.length}건</h3>
       <div className="flow-controls">
         <input type="search" placeholder="문서명·도번·카테고리 검색" value={query} onChange={e=>search(e.target.value)}/>
@@ -108,15 +117,6 @@ function WorkflowDocuments({documents,ids,change,tasks,query,search}:{documents:
         {show(d)}<button aria-label={d.name+" 추가"} data-v2-tip="결재 대상에 추가" onClick={()=>insert([d.id])}><Plus size={18}/></button>
       </div>)}</div>
       {!available.length&&<p>조건에 맞는 문서·산출물이 없습니다.</p>}
-    </section>
-    <section tabIndex={-1} aria-label="결재 대상 문서" onDragOver={e=>{if(e.dataTransfer.types.includes(mime))e.preventDefault()}} onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData(mime);if(id)insert(chosen.includes(id)?chosen:[id])}}>
-      <h3>결재 대상 문서 · {ids.length}건</h3>
-      <p>결재 요청 후 목록이 고정되며 모든 단계에 동일하게 표시됩니다.</p>
-      {!ids.length&&<p>라이브러리에서 문서를 추가하거나 여기로 끌어오세요.</p>}
-      <div className="flow-files">{ids.map(id=>{const d=byId.get(id);return <div key={id}>
-        {d?info(d):<span>문서 정보 확인 필요</span>}{d&&show(d)}
-        <button aria-label="연결 해제" data-v2-tip="결재 대상에서 제외" onClick={()=>change(ids.filter(v=>v!==id))}><X size={18}/></button>
-      </div>})}</div>
     </section>
     {preview&&<div className="flow-preview" role="dialog" aria-label="문서 미리보기"><Suspense fallback="불러오는 중…"><Preview target={{deliverableId:preview.id,name:preview.name}} onClose={()=>open(undefined)}/></Suspense></div>}
   </div>
@@ -250,9 +250,9 @@ export function WorkflowCreateWorkspace({projects,initialProjectId,editId,onCanc
   const taskMode=templates.find(t=>t.id===form.templateId)?.taskLinkMode;
   const people=steps.map((s,i)=>i===0?"요청자 자동":users.find(u=>u.userId===assignees[i])?.name||members.find(m=>m.userId===assignees[i])?.name||(s.assignmentRule==="requester"?"요청자 자동":""));
   const missing=steps.map((s,i)=>!people[i]&&s.actionType!=="REFERENCE"?i:-1).filter(i=>i>=0);
-  const [ratio,setRatio]=useState(40);
+  const [ratio,setRatio]=useState(60);
   const panes=useRef<HTMLDivElement>(null);
-  const resize=(n:number)=>setRatio(Math.min(60,Math.max(32,Math.round(n))));
+  const resize=(n:number)=>setRatio(Math.min(70,Math.max(35,Math.round(n))));
   const loaded=ready&&!!form.projectId&&!!form.templateId;
   const choose=(i:number)=>{
     pick(i);
@@ -282,11 +282,11 @@ export function WorkflowCreateWorkspace({projects,initialProjectId,editId,onCanc
   return <section className="wv2-workflow-create wv2-central-create-workspace flow-design flow-compose"><header><div><small>{editId?"EDIT DRAFT WORKFLOW":"NEW PROJECT WORKFLOW"}</small><h1>{editId?"워크플로우 수정":"새 워크플로우"}</h1><p>{editId?"임시저장된 내용과 담당자·연결 문서를 수정합니다.":"프로젝트·결재선·처리할 문서와 산출물을 한 번에 확정합니다."}</p></div><div className="wv2-central-create-actions"><ExpandWorkflow/><button onClick={onCancel}>취소</button><button disabled={saving||loadingEdit||!ready} onClick={()=>void save(false)}>{editId?"변경사항 저장":"임시저장"}</button>{!editId&&<button className="primary" disabled={saving||blocked} onClick={()=>void save(true)}><GitPullRequestArrow size={18}/>{saving?"처리 중…":"결재 요청"}</button>}<button aria-label="작성 탭 닫기" onClick={onCancel}><X size={18}/></button></div></header>
     <main>
       {loaded?<RouteCards steps={steps} active={active} choose={choose} people={people}/>:
-        <div className="flow-route">{ready?"프로젝트와 템플릿을 선택하세요.":"결재선을 불러오는 중…"}</div>}
+        <div className="flow-route">{!form.projectId?"프로젝트를 선택하면 결재선과 문서를 확인할 수 있습니다.":!form.templateId?"템플릿을 선택하세요.":error?"결재선 확인 필요":"결재선을 불러오는 중…"}</div>}
       <div className="flow-panes" ref={panes} style={{gridTemplateColumns:`minmax(0,${ratio}fr) 12px minmax(0,${100-ratio}fr)`}}>
         <div className="flow-request">
           <strong>기본정보</strong>
-          <div className="wv2-workflow-form"><div className="two"><label><span>프로젝트 *</span><select ref={projectField} disabled={Boolean(editId)} value={form.projectId} onChange={event=>{setReady(false);setForm({...form,projectId:event.target.value,taskId:""});setDeliverableIds([]);setDocumentQuery("")}}><option value="">선택</option>{projects.map(item=><option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label><label><span>Workflow 템플릿 *</span><select ref={templateField} disabled={Boolean(editId)} value={form.templateId} onChange={event=>{setReady(false);setForm({...form,templateId:event.target.value})}}><option value="">선택</option>{templates.map(item=><option key={item.id} value={item.id}>{item.name} · v{item.currentVersion}</option>)}</select></label></div><div className="two"><label><span>관련 Task{taskMode==="required"?" *":""}</span><select ref={taskField} value={form.taskId} onChange={event=>selectTask(event.target.value)}><option value="">연결하지 않음</option>{tasks.map(item=><option key={item.id} value={item.id}>{item.wbsCode} · {item.name}</option>)}</select></label><label><span>Workflow 제목</span><input ref={titleField} value={form.title} placeholder="비워두면 요청내용 첫 줄을 제목으로 사용" onChange={event=>setForm({...form,title:event.target.value})}/></label></div><label><span>요청내용</span><textarea rows={2} value={form.requestContent} onChange={event=>setForm({...form,requestContent:event.target.value})}/></label><div className="two"><label><span>우선순위</span><select value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})}><option value="normal">보통</option><option value="high">높음</option><option value="urgent">긴급</option></select></label><label><span>처리기한</span><input ref={dueField} type="date" value={form.dueDate} onChange={event=>setForm({...form,dueDate:event.target.value})}/></label></div></div>
+          <div className="wv2-workflow-form"><div className="two"><label><span>프로젝트 *</span><select ref={projectField} disabled={Boolean(editId)} value={form.projectId} onChange={event=>{setReady(false);setForm({...form,projectId:event.target.value,taskId:""});setDeliverableIds([]);setDocumentQuery("")}}><option value="">선택</option>{projects.map(item=><option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label><label><span>Workflow 템플릿 *</span><select ref={templateField} disabled={Boolean(editId)} value={form.templateId} onChange={event=>{setReady(false);setForm({...form,templateId:event.target.value})}}><option value="">선택</option>{templates.map(item=><option key={item.id} value={item.id}>{item.name} · v{item.currentVersion}</option>)}</select></label></div><div className="two"><label><span>관련 Task{taskMode==="required"?" *":""}</span><select ref={taskField} value={form.taskId} onChange={event=>selectTask(event.target.value)}><option value="">연결하지 않음</option>{tasks.map(item=><option key={item.id} value={item.id}>{item.wbsCode} · {item.name}</option>)}</select></label><label><span>Workflow 제목</span><input ref={titleField} value={form.title} placeholder="비워두면 요청내용 첫 줄을 제목으로 사용" onChange={event=>setForm({...form,title:event.target.value})}/></label></div><label><span>요청내용</span><textarea rows={4} value={form.requestContent} onChange={event=>setForm({...form,requestContent:event.target.value})}/></label><div className="two"><label><span>우선순위</span><select value={form.priority} onChange={event=>setForm({...form,priority:event.target.value})}><option value="normal">보통</option><option value="high">높음</option><option value="urgent">긴급</option></select></label><label><span>처리기한</span><input ref={dueField} type="date" value={form.dueDate} onChange={event=>setForm({...form,dueDate:event.target.value})}/></label></div></div>
 
           {loaded&&<>
             <div className="flow-controls flow-directory">
@@ -309,14 +309,14 @@ export function WorkflowCreateWorkspace({projects,initialProjectId,editId,onCanc
           </>}
         </div>
         <div role="separator" aria-label="기본정보와 문서 영역 너비 조절" aria-orientation="vertical"
-          aria-valuemin={32} aria-valuemax={60} aria-valuenow={ratio} tabIndex={0}
+          aria-valuemin={35} aria-valuemax={70} aria-valuenow={ratio} tabIndex={0}
           onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={e=>{
             if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
             const box=panes.current?.getBoundingClientRect();
             if(box)resize(100*(e.clientX-box.left)/box.width);
           }}
-          onDoubleClick={()=>setRatio(40)}
+          onDoubleClick={()=>setRatio(60)}
           onKeyDown={e=>{
             if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
               e.preventDefault();
@@ -330,7 +330,7 @@ export function WorkflowCreateWorkspace({projects,initialProjectId,editId,onCanc
       {error&&<p role="alert" className="wv2-workflow-error">{error}</p>}
     <div className="flow-controls flow-checks">
       <button data-warn={incomplete} onClick={()=>(!form.projectId?projectField:!form.templateId?templateField:taskMode==="required"&&!form.taskId?taskField:titleField).current?.focus()}>기본정보 · {incomplete?"입력 필요":"완료"}</button>
-      <button data-warn={!!missing.length} onClick={focusMissing}>담당자 · {!ready?"확인 중":!loaded||!steps.length?"결재선 없음":missing.length?missing.length+"명 미지정":"배정 완료"}</button>
+      <button data-warn={!!missing.length} onClick={focusMissing}>담당자 · {!form.projectId||!form.templateId?"선택 대기":!ready?"확인 중":!loaded||!steps.length?"결재선 없음":missing.length?missing.length+"명 미지정":"배정 완료"}</button>
       <button data-warn={attached<deliverableIds.length} onClick={()=>docs.current?.querySelector<HTMLElement>("section[tabindex]")?.focus()}>문서 {deliverableIds.length}건 · 파일 미등록 {deliverableIds.length-attached}건</button>
       <button onClick={()=>dueField.current?.focus()}>처리기한 · {form.dueDate||"미지정"}</button>
       {steps.some(s=>s.attachmentRequired)&&<button onClick={()=>{choose(steps.findIndex(s=>s.attachmentRequired))}}>처리 시 첨부 필수 · {steps.filter(s=>s.attachmentRequired).length}단계</button>}
